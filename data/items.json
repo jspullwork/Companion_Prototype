@@ -1,0 +1,44 @@
+[
+  {
+    "id": "mix-coffee",
+    "name": "믹스커피 한 봉지",
+    "name_en": "a packet of instant coffee mix",
+    "base_affinity": 2,
+    "description": "편의점에서 산 흔한 믹스커피. 부담 없이 건넬 수 있는 작은 성의 표시."
+  },
+  {
+    "id": "bookmark",
+    "name": "책갈피",
+    "name_en": "a bookmark",
+    "base_affinity": 4,
+    "description": "책방과 잘 어울리는 소박한 선물. 세심함이 느껴진다."
+  },
+  {
+    "id": "chocolate",
+    "name": "수제 초콜릿",
+    "name_en": "handmade chocolate",
+    "base_affinity": 5,
+    "description": "직접 고른 듯한 느낌을 주는 디저트 선물."
+  },
+  {
+    "id": "scarf",
+    "name": "따뜻한 목도리",
+    "name_en": "a warm scarf",
+    "base_affinity": 6,
+    "description": "날씨를 챙긴다는 인상을 주는, 조금 더 개인적인 선물."
+  },
+  {
+    "id": "poetry-book",
+    "name": "오래된 시집",
+    "name_en": "an old poetry book",
+    "base_affinity": 7,
+    "description": "이유나가 좋아하는 것(오래된 종이, 시)을 정확히 겨냥한 선물."
+  },
+  {
+    "id": "music-box",
+    "name": "오르골",
+    "name_en": "a music box",
+    "base_affinity": 9,
+    "description": "꽤 값이 나가 보이는, 마음을 담은 선물."
+  }
+]

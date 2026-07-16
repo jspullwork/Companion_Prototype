@@ -1,0 +1,14 @@
+node_modules/
+
+# 로컬 플레이 진행 상태(개인 세이브 데이터) — store.js에 기본값 fallback이 있어
+# 클론 직후에는 빈 상태로 자연스럽게 시작됨
+data/conversation.json
+data/memory.json
+data/state.json
+
+# 개발 중 생성되는 임시 로그/백업
+server_start.log
+*.bak
+
+# 개인 로컬 Claude Code 설정 (팀 공용 설정 아님)
+.claude/settings.local.json

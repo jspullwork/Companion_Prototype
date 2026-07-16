@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>안녕, 책방</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="start-screen">
+      <h1 data-i18n="title">안녕, 책방</h1>
+      <p data-i18n="subtitle">우연한 만남</p>
+      <button id="start-btn" data-i18n="startBtn">이야기 시작하기</button>
+      <div class="start-actions">
+        <button id="lang-toggle-start" class="lang-toggle" type="button">EN</button>
+        <button id="reset-btn" class="reset-btn" type="button" data-i18n="resetBtn">리셋</button>
+      </div>
+    </div>
+
+    <div id="chat-screen" class="hidden">
+      <header>
+        <span id="char-name" data-i18n="title">안녕, 책방</span>
+        <div class="header-actions">
+          <button id="title-btn" class="title-btn" type="button" data-i18n="titleBtn">타이틀로</button>
+        </div>
+      </header>
+      <div id="messages"></div>
+      <div id="choices"></div>
+      <form id="input-form">
+        <input id="input-box" type="text" autocomplete="off" data-i18n="inputPlaceholder" placeholder="무엇을 하시겠습니까?" />
+        <button type="submit" data-i18n="sendBtn">지시</button>
+      </form>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
