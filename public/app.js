@@ -8,6 +8,10 @@ const choicesEl = document.getElementById("choices");
 const resetBtn = document.getElementById("reset-btn");
 const titleBtn = document.getElementById("title-btn");
 const langToggleBtns = [document.getElementById("lang-toggle-start")].filter(Boolean);
+const giftToggle = document.getElementById("gift-toggle");
+const giftPanel = document.getElementById("gift-panel");
+const affinityLabel = document.getElementById("affinity-label");
+const affinityFill = document.getElementById("affinity-fill");
 
 const I18N = {
   ko: {
@@ -20,6 +24,10 @@ const I18N = {
     sendBtn: "지시",
     connectionError: "(연결 오류)",
     resetConfirm: "대화 기록과 친밀도를 모두 초기화할까요? 되돌릴 수 없어요.",
+    giftToggle: "🎁 선물함",
+    giftExpected: (n) => `기대 친밀도 +${n}`,
+    giftPhrase: (item) => `${item.name}을(를) 선물할게요`,
+    affinity: (evt) => `친밀도 ${evt.affinity}/100 (${escapeHtml(evt.stage)})`,
     gift: (evt) =>
       `🎲 <b>${escapeHtml(evt.item)}</b> 선물 — 주사위 ${evt.roll} (${escapeHtml(evt.grade)})` +
       `<br>친밀도 ${evt.delta >= 0 ? "+" : ""}${evt.delta} → ${evt.affinity}/100 (${escapeHtml(evt.stage)})`,
@@ -34,6 +42,10 @@ const I18N = {
     sendBtn: "Go",
     connectionError: "(connection error)",
     resetConfirm: "Reset all conversation history and affinity? This can't be undone.",
+    giftToggle: "🎁 Gifts",
+    giftExpected: (n) => `Expected affinity +${n}`,
+    giftPhrase: (item) => `I'd like to give you ${item.name_en || item.name}.`,
+    affinity: (evt) => `Affinity ${evt.affinity}/100 (${escapeHtml(evt.stage)})`,
     gift: (evt) =>
       `🎲 <b>${escapeHtml(evt.item)}</b> gift — rolled ${evt.roll} (${escapeHtml(evt.grade)})` +
       `<br>Affinity ${evt.delta >= 0 ? "+" : ""}${evt.delta} → ${evt.affinity}/100 (${escapeHtml(evt.stage)})`,
@@ -67,7 +79,48 @@ function applyLanguage(lang) {
 function setLang(lang) {
   localStorage.setItem("lang", lang);
   applyLanguage(lang);
+  renderGiftPanel();
 }
+
+let giftItemsCache = null;
+
+async function loadGiftItems() {
+  if (giftItemsCache) return giftItemsCache;
+  try {
+    const res = await fetch("/api/items");
+    giftItemsCache = await res.json();
+  } catch {
+    giftItemsCache = [];
+  }
+  renderGiftPanel();
+  return giftItemsCache;
+}
+
+function renderGiftPanel() {
+  if (!giftItemsCache) return;
+  const t = I18N[getLang()];
+  giftPanel.innerHTML = "";
+  for (const item of giftItemsCache) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "gift-item-btn";
+    const name = getLang() === "en" ? item.name_en || item.name : item.name;
+    btn.innerHTML = `${escapeHtml(name)}<span class="gift-item-affinity">${escapeHtml(
+      t.giftExpected(item.base_affinity)
+    )}</span>`;
+    btn.addEventListener("click", () => {
+      inputBox.value = t.giftPhrase(item);
+      inputBox.focus();
+      giftPanel.classList.add("hidden");
+    });
+    giftPanel.appendChild(btn);
+  }
+}
+
+giftToggle.addEventListener("click", async () => {
+  await loadGiftItems();
+  giftPanel.classList.toggle("hidden");
+});
 
 for (const btn of langToggleBtns) {
   btn.addEventListener("click", () => setLang(getLang() === "en" ? "ko" : "en"));
@@ -87,12 +140,17 @@ function renderNarrationHtml(text) {
   const html = [];
   let lastIndex = 0;
   const knownSpeakers = KNOWN_SPEAKERS_BY_LANG[getLang()];
+  const defaultSpeaker = knownSpeakers[knownSpeakers.length - 1];
   const speakerAlternation = knownSpeakers
     .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
+  // 원칙은 '화자이름「대사」'처럼 이름을 바로 붙여쓰는 것이지만, 모델이 문장 앞쪽에서
+  // 이미 화자를 주어로 언급한 뒤(예: "이유나가 조용히 입을 열었다.") 이름 없이 「」만 여는
+  // 경우가 잦다. 그래서 이름은 '있으면 그 이름 사용, 없으면 캐릭터를 기본 화자로 간주'로
+  // 완화한다 — 이 앱에서 「」 대사는 사실상 항상 캐릭터의 대사이므로 안전한 기본값이다.
   // 「」로 정상적으로 닫히는 게 원칙이지만, 모델이 가끔 닫는 괄호 대신 어중간한 "로
   // 끝내거나 아예 안 닫고 문자열이 끝나버리는 경우가 있어 그런 경우도 대사로 인식한다.
-  const dialogueRe = new RegExp(`(${speakerAlternation})「([^」"]*)(?:」|"|$)`, "g");
+  const dialogueRe = new RegExp(`(?:(${speakerAlternation})\\s*)?「([^」"]*)(?:」|"|$)`, "g");
   let m;
 
   const pushNarration = (chunk) => {
@@ -104,7 +162,7 @@ function renderNarrationHtml(text) {
 
   while ((m = dialogueRe.exec(text))) {
     pushNarration(text.slice(lastIndex, m.index));
-    const speaker = escapeHtml(m[1]);
+    const speaker = escapeHtml(m[1] || defaultSpeaker);
     const line = escapeHtml(m[2]);
     html.push(
       `<p class="dialogue-line"><span class="speaker">${speaker}</span> : ${line}</p>`
@@ -131,6 +189,11 @@ function addMessage(role, text) {
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
   return div;
+}
+
+function updateAffinityBar(evt) {
+  affinityLabel.textContent = I18N[getLang()].affinity(evt);
+  affinityFill.style.width = `${Math.max(0, Math.min(100, evt.affinity))}%`;
 }
 
 function addGiftMessage(evt) {
@@ -177,6 +240,7 @@ async function readNdjsonStream(res, handlers) {
       else if (evt.type === "reset" && handlers.onReset) handlers.onReset();
       else if (evt.type === "final" && handlers.onFinal) handlers.onFinal(evt);
       else if (evt.type === "gift" && handlers.onGift) handlers.onGift(evt);
+      else if (evt.type === "status" && handlers.onStatus) handlers.onStatus(evt);
       else if (evt.type === "error" && handlers.onError) handlers.onError();
     }
   }
@@ -190,6 +254,7 @@ async function start() {
   let pending = null;
 
   await readNdjsonStream(res, {
+    onStatus: (evt) => updateAffinityBar(evt),
     onHistory: (history) => {
       for (const turn of history) {
         addMessage(turn.role === "user" ? "user" : "assistant", turn.content);
@@ -231,6 +296,7 @@ async function sendMessage(text) {
       onGift: (evt) => {
         addGiftMessage(evt);
       },
+      onStatus: (evt) => updateAffinityBar(evt),
       onChunk: (delta) => {
         if (!pending) {
           pending = addMessage("assistant", "");

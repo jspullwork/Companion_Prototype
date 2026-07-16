@@ -21,6 +21,10 @@ import { detectGift, applyGift, getStage } from "./gifting.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONTEXT_TURN_LIMIT = 16; // 최근 N턴(메시지 수 기준)
 const EVENT_INTERVAL = 4; // 유저 턴 몇 번마다 사건을 개입시킬지
+// 대화 기반 친밀도 판정(affinity_delta)은 모델의 자체 평가라, 프롬프트 지시만으로는
+// 매 턴 후하게 남발되는 경향을 완전히 못 막았음 — 서버가 최소 턴 간격을 강제해
+// "의미 있는 전환점"이라는 취지에 맞게 빈도를 억제한다.
+const CONV_AFFINITY_MIN_GAP = 3;
 // 매번 강한 사건이 나오면 피로해지므로, 강도를 가중치 랜덤으로 서버가 결정해서 지시함.
 const EVENT_TIER_WEIGHTS = [
   ["minor", 0.6],
@@ -63,6 +67,16 @@ const STAGE_LABELS_EN = {
   연인: "Dating",
 };
 
+function localizeStatusEvent(state, lang) {
+  const isEn = lang === "en";
+  const stage = getStage(state.affinity);
+  return {
+    type: "status",
+    affinity: state.affinity,
+    stage: isEn ? STAGE_LABELS_EN[stage] || stage : stage,
+  };
+}
+
 function localizeGiftEvent(giftItem, giftResult, lang) {
   const isEn = lang === "en";
   return {
@@ -89,11 +103,12 @@ async function respondStream(userMessage, res, lang) {
   let giftResult = null;
   if (giftItem) {
     giftResult = applyGift(giftItem, state);
-    state = { affinity: giftResult.nextAffinity };
+    state = { ...state, affinity: giftResult.nextAffinity };
     await saveState(state);
     writeLine(res, localizeGiftEvent(giftItem, giftResult, lang === "en" ? "en" : "ko"));
   }
   const affinityInfo = { affinity: state.affinity, stage: getStage(state.affinity) };
+  writeLine(res, localizeStatusEvent(state, lang === "en" ? "en" : "ko"));
 
   const isFirstTurn = userMessage === null && conversation.length === 0;
   const priorUserTurns = conversation.filter((t) => t.role === "user").length;
@@ -153,6 +168,20 @@ async function respondStream(userMessage, res, lang) {
     await appendMemory({ text: result.memory_worthy });
   }
 
+  // 선물과 별개로, 대화 자체에서 이유나의 감정이 뚜렷하게 드러났다면 그 정도만큼
+  // 친밀도를 반영한다 (모델이 같은 응답 안에서 직접 판단한 값, -2~+2로 클램프됨).
+  // 다만 모델이 매 턴 후하게 판정하는 경향이 있어, 최소 턴 간격을 서버가 강제한다.
+  const turnsSinceLastConvDelta = currentUserTurnCount - (state.lastConvDeltaTurn || 0);
+  if (result.affinity_delta && turnsSinceLastConvDelta >= CONV_AFFINITY_MIN_GAP) {
+    state = {
+      ...state,
+      affinity: Math.max(0, Math.min(100, state.affinity + result.affinity_delta)),
+      lastConvDeltaTurn: currentUserTurnCount,
+    };
+    await saveState(state);
+    writeLine(res, localizeStatusEvent(state, lang === "en" ? "en" : "ko"));
+  }
+
   writeLine(res, { type: "final", narration: result.narration, choices: result.choices });
   res.end();
 }
@@ -163,6 +192,8 @@ app.get("/api/start", async (req, res) => {
   try {
     const conversation = await loadConversation();
     if (conversation.length > 0) {
+      const state = await loadState();
+      writeLine(res, localizeStatusEvent(state, req.query.lang === "en" ? "en" : "ko"));
       writeLine(res, { type: "history", history: conversation });
       return res.end();
     }
@@ -187,6 +218,16 @@ app.post("/api/message", async (req, res) => {
     console.error(err);
     writeLine(res, { type: "error" });
     res.end();
+  }
+});
+
+app.get("/api/items", async (req, res) => {
+  try {
+    const items = await loadItems();
+    res.json(items);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "items_unavailable" });
   }
 });
 

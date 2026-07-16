@@ -196,6 +196,16 @@ function normalizeNullish(value) {
   return value;
 }
 
+// 대화 중 감정 반응에 따른 친밀도 변화 — 선물처럼 서버가 계산하는 게 아니라, 이번엔
+// narration을 만드는 모델 스스로 "이유나의 감정이 실제로 드러났는지"를 판단해야 하므로
+// 같은 JSON 응답의 필드로 받는다. 다만 모델이 임의로 큰 값을 줄 수 있으므로 항상
+// -2~+2 정수로 강제 클램프해 폭주를 막는다.
+function sanitizeAffinityDelta(value) {
+  const n = typeof value === "number" ? value : parseInt(value, 10);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(-2, Math.min(2, Math.round(n)));
+}
+
 function sanitizeChoices(value) {
   if (!Array.isArray(value)) return [];
   return value
@@ -214,6 +224,7 @@ function tryParse(raw) {
     if (isCorrupted(parsed.memory_worthy)) parsed.memory_worthy = null;
     parsed.memory_worthy = normalizeText(parsed.memory_worthy);
     parsed.choices = sanitizeChoices(parsed.choices);
+    parsed.affinity_delta = sanitizeAffinityDelta(parsed.affinity_delta);
     return parsed;
   } catch {
     return null;
@@ -229,6 +240,20 @@ const SPEECH_PROMISE_RE =
 function endsWithUnfulfilledSpeechPromise(narration) {
   if (typeof narration !== "string") return false;
   return SPEECH_PROMISE_RE.test(narration.trim());
+}
+
+// "대사를 최소 1회 포함하라"는 프롬프트 지시만으로는 지문(행동 묘사)만으로 응답을 끝내는
+// 경우가 계속 발생해 대화하는 느낌이 안 든다는 피드백이 있었음 — 화자이름「」 마커가
+// 응답 전체에 하나도 없으면 대사가 아예 없는 것으로 간주하고 재시도를 유도한다.
+function lacksDialogue(narration) {
+  return typeof narration === "string" && !narration.includes("「");
+}
+
+const DIALOGUE_RETRY_HINT =
+  "\n\n[재시도 지시] 방금 시도한 응답에는 이유나의 실제 대사(화자이름「대사」)가 없었다. 이번 응답에는 반드시 이유나의 대사나 혼잣말을 최소 한 번 포함시켜라.";
+
+function hasDialogueDefect(narration) {
+  return endsWithUnfulfilledSpeechPromise(narration) || lacksDialogue(narration);
 }
 
 function isNearDuplicate(a, b) {
@@ -252,13 +277,28 @@ export async function generateNarration(systemPrompt, history, userMessage) {
   let raw = await callOllamaOnce(systemPrompt, history, userMessage);
   let parsed = tryParse(raw);
   if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
-  if (parsed && endsWithUnfulfilledSpeechPromise(parsed.narration)) parsed = null;
+  let dialogueDefect = parsed && hasDialogueDefect(parsed.narration);
+  if (dialogueDefect) parsed = null;
 
   if (!parsed) {
-    // 4-4: 1회 재시도 (형식 오류, 직전 응답과 거의 동일한 반복 루프, 대사 예고 후 미이행 모두 포함)
-    // 대사 예고 결함은 재시도 후에도 남아있으면 그냥 수용한다 — 나머지 서술은 멀쩡한데
-    // 사소한 결함 하나 때문에 장면 전체를 폴백 문구로 날려버리는 건 손해가 더 큼.
-    raw = await callOllamaOnce(systemPrompt, history, userMessage);
+    // 4-4: 1회 재시도 (형식 오류, 직전 응답과 거의 동일한 반복 루프, 대사 예고/대사 누락 모두 포함).
+    // 대사 관련 결함이었다면 재시도 프롬프트에 보정 지시를 덧붙여 실제로 고쳐질 확률을 높인다.
+    raw = await callOllamaOnce(
+      dialogueDefect ? systemPrompt + DIALOGUE_RETRY_HINT : systemPrompt,
+      history,
+      userMessage
+    );
+    parsed = tryParse(raw);
+    if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
+    dialogueDefect = parsed && hasDialogueDefect(parsed.narration);
+    if (dialogueDefect) parsed = null;
+  }
+
+  if (!parsed && dialogueDefect) {
+    // 대사 누락은 대화 상호작용의 핵심이라 한 번 더 재시도한다.
+    // 이후에도 남아있으면 그냥 수용한다 — 나머지 서술은 멀쩡한데 사소한 결함 하나 때문에
+    // 장면 전체를 폴백 문구로 날려버리는 건 손해가 더 큼.
+    raw = await callOllamaOnce(systemPrompt + DIALOGUE_RETRY_HINT, history, userMessage);
     parsed = tryParse(raw);
     if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
   }
@@ -274,6 +314,7 @@ export async function generateNarration(systemPrompt, history, userMessage) {
       narration: looksBroken || !cleaned ? "(잠시 정신이 아득해졌다...) 다시 한번 말해줄래?" : normalizeText(cleaned),
       memory_worthy: null,
       choices: [],
+      affinity_delta: 0,
     };
   }
 
@@ -281,6 +322,7 @@ export async function generateNarration(systemPrompt, history, userMessage) {
     narration: parsed.narration,
     memory_worthy: parsed.memory_worthy || null,
     choices: parsed.choices || [],
+    affinity_delta: parsed.affinity_delta || 0,
   };
 }
 
@@ -292,11 +334,26 @@ export async function generateNarrationStream(systemPrompt, history, userMessage
   let raw = await callOllamaStream(systemPrompt, history, userMessage, onDelta, onCorrupted || (() => {}));
   let parsed = tryParse(raw);
   if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
-  if (parsed && endsWithUnfulfilledSpeechPromise(parsed.narration)) parsed = null;
+  let dialogueDefect = parsed && hasDialogueDefect(parsed.narration);
+  if (dialogueDefect) parsed = null;
 
   if (!parsed) {
-    // 재시도 후에도 대사 예고 결함이 남아있으면 그냥 수용 (위 generateNarration 주석 참고)
-    raw = await callOllamaOnce(systemPrompt, history, userMessage);
+    // 재시도는 비스트리밍으로 처리 (기존 방식 유지). 대사 관련 결함이었다면 재시도
+    // 프롬프트에 보정 지시를 덧붙인다 (위 generateNarration 주석 참고).
+    raw = await callOllamaOnce(
+      dialogueDefect ? systemPrompt + DIALOGUE_RETRY_HINT : systemPrompt,
+      history,
+      userMessage
+    );
+    parsed = tryParse(raw);
+    if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
+    dialogueDefect = parsed && hasDialogueDefect(parsed.narration);
+    if (dialogueDefect) parsed = null;
+  }
+
+  if (!parsed && dialogueDefect) {
+    // 대사 누락은 한 번 더 재시도 (위 generateNarration 주석 참고)
+    raw = await callOllamaOnce(systemPrompt + DIALOGUE_RETRY_HINT, history, userMessage);
     parsed = tryParse(raw);
     if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
   }
@@ -309,6 +366,7 @@ export async function generateNarrationStream(systemPrompt, history, userMessage
       narration: looksBroken || !cleaned ? "(잠시 정신이 아득해졌다...) 다시 한번 말해줄래?" : normalizeText(cleaned),
       memory_worthy: null,
       choices: [],
+      affinity_delta: 0,
     };
   }
 
@@ -316,6 +374,7 @@ export async function generateNarrationStream(systemPrompt, history, userMessage
     narration: parsed.narration,
     memory_worthy: parsed.memory_worthy || null,
     choices: parsed.choices || [],
+    affinity_delta: parsed.affinity_delta || 0,
   };
 }
 
