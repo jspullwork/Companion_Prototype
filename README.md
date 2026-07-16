@@ -6,32 +6,44 @@
 
 ## 필요한 것 (사전 준비)
 
-- **[Node.js](https://nodejs.org)** 18 이상
-- **[Ollama](https://ollama.com)** (Windows/Mac/Linux 지원)
-- **디스크 공간**: 모델 하나당 수 GB (아래 모델 받기 단계에서 다운로드됨)
+- **디스크 공간**: 모델 하나당 수 GB (자동으로 다운로드됨)
 - **하드웨어**: GPU(VRAM 8GB 이상 권장)가 있으면 훨씬 빠름. GPU가 없어도 CPU로 동작은 하지만 응답이 많이 느려짐 — 이 경우 더 가벼운 모델(예: `gemma2:2b`, `llama3.1:8b`)로 바꾸는 걸 권장 (`OLLAMA_MODEL` 환경 변수로 교체)
-- **Git** (또는 GitHub에서 ZIP으로 다운로드해도 됨)
+- Windows 10/11 (아래 원클릭 스크립트 기준. Mac/Linux는 수동 설치 방법 참고)
 
-## 실행 방법
+## 실행 방법 — Windows 원클릭 (추천)
 
-1. 저장소 받기:
+1. 이 저장소를 다운로드 (GitHub에서 `Code` → `Download ZIP`, 또는 `git clone`)
+2. 압축을 풀고 **`start.bat`을 더블클릭**
+
+`start.bat`이 자동으로 해주는 것:
+- Node.js, Ollama가 없으면 winget으로 설치 (설치 직후엔 창을 닫고 한 번 더 실행해야 인식됨)
+- 모델(`gemma4:e4b`)이 없으면 다운로드
+- 패키지 설치(`npm install`)
+- 서버 실행 + 브라우저 자동으로 열기
+
+이 창을 닫으면 서버도 함께 꺼진다. 이후엔 `start.bat`만 다시 더블클릭하면 바로 실행됨(이미 설치된 건 건너뜀).
+
+## 실행 방법 — 수동 (Mac/Linux 또는 직접 제어하고 싶은 경우)
+
+1. [Node.js](https://nodejs.org) 18 이상, [Ollama](https://ollama.com) 설치
+2. 저장소 받기:
    ```
    git clone <이 저장소 주소>
    cd <저장소 폴더>
    ```
-2. Ollama 설치 후 모델 받기 (최초 1회, 용량이 커서 시간이 걸릴 수 있음):
+3. 모델 받기 (최초 1회, 용량이 커서 시간이 걸릴 수 있음):
    ```
    ollama pull gemma4:e4b
    ```
-3. 의존성 설치:
+4. 의존성 설치:
    ```
    npm install
    ```
-4. 서버 실행:
+5. 서버 실행:
    ```
    npm start
    ```
-5. 브라우저에서 `http://localhost:3000` 접속.
+6. 브라우저에서 `http://localhost:3000` 접속.
 
 **주의**: Ollama는 설치하면 보통 백그라운드에서 자동 실행되지만, 안 되어 있다면 서버 실행 전에 Ollama 앱(또는 `ollama serve`)이 켜져 있는지 먼저 확인할 것. 첫 응답은 모델을 메모리에 올리는 과정 때문에 평소보다 느릴 수 있음.
 
