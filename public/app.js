@@ -90,7 +90,9 @@ function renderNarrationHtml(text) {
   const speakerAlternation = knownSpeakers
     .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
-  const dialogueRe = new RegExp(`(${speakerAlternation})「([^」]*)」`, "g");
+  // 「」로 정상적으로 닫히는 게 원칙이지만, 모델이 가끔 닫는 괄호 대신 어중간한 "로
+  // 끝내거나 아예 안 닫고 문자열이 끝나버리는 경우가 있어 그런 경우도 대사로 인식한다.
+  const dialogueRe = new RegExp(`(${speakerAlternation})「([^」"]*)(?:」|"|$)`, "g");
   let m;
 
   const pushNarration = (chunk) => {

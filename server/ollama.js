@@ -220,6 +220,17 @@ function tryParse(raw) {
   }
 }
 
+// "말을 걸어왔다", "입을 열었다"처럼 대사가 나올 것을 예고하는 문장으로 narration이
+// 끝나버리고, 정작 화자이름「대사」로 실제 대사가 이어지지 않는 경우가 있음
+// (프롬프트 지시만으로는 100% 방지가 안 돼서 재시도를 유도하는 감지 로직을 추가).
+const SPEECH_PROMISE_RE =
+  /(말을 걸어왔다|말을 건넸다|말을 걸었다|입을 열었다|입을 열기 시작했다|말을 하려)[.]?\s*$/;
+
+function endsWithUnfulfilledSpeechPromise(narration) {
+  if (typeof narration !== "string") return false;
+  return SPEECH_PROMISE_RE.test(narration.trim());
+}
+
 function isNearDuplicate(a, b) {
   if (!a || !b) return false;
   const na = a.trim();
@@ -241,9 +252,12 @@ export async function generateNarration(systemPrompt, history, userMessage) {
   let raw = await callOllamaOnce(systemPrompt, history, userMessage);
   let parsed = tryParse(raw);
   if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
+  if (parsed && endsWithUnfulfilledSpeechPromise(parsed.narration)) parsed = null;
 
   if (!parsed) {
-    // 4-4: 1회 재시도 (형식 오류 또는 직전 응답과 거의 동일한 반복 루프 모두 포함)
+    // 4-4: 1회 재시도 (형식 오류, 직전 응답과 거의 동일한 반복 루프, 대사 예고 후 미이행 모두 포함)
+    // 대사 예고 결함은 재시도 후에도 남아있으면 그냥 수용한다 — 나머지 서술은 멀쩡한데
+    // 사소한 결함 하나 때문에 장면 전체를 폴백 문구로 날려버리는 건 손해가 더 큼.
     raw = await callOllamaOnce(systemPrompt, history, userMessage);
     parsed = tryParse(raw);
     if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
@@ -278,8 +292,10 @@ export async function generateNarrationStream(systemPrompt, history, userMessage
   let raw = await callOllamaStream(systemPrompt, history, userMessage, onDelta, onCorrupted || (() => {}));
   let parsed = tryParse(raw);
   if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
+  if (parsed && endsWithUnfulfilledSpeechPromise(parsed.narration)) parsed = null;
 
   if (!parsed) {
+    // 재시도 후에도 대사 예고 결함이 남아있으면 그냥 수용 (위 generateNarration 주석 참고)
     raw = await callOllamaOnce(systemPrompt, history, userMessage);
     parsed = tryParse(raw);
     if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;

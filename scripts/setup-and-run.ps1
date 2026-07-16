@@ -71,13 +71,8 @@ if (-not (Test-Path (Join-Path $root "node_modules"))) {
     Write-Host "패키지 이미 설치됨" -ForegroundColor Green
 }
 
-# 6) 서버 실행 + 브라우저 열기
+# 6) 서버 실행 (서버가 가동 완료되면 스스로 브라우저를 열어줌)
 Write-Host ""
-Write-Host "서버를 시작합니다... (이 창을 닫으면 서버도 종료돼요)" -ForegroundColor Cyan
-
-Start-Job -ScriptBlock {
-    Start-Sleep -Seconds 3
-    Start-Process "http://localhost:3000"
-} | Out-Null
+Write-Host "이 창을 닫으면 서버도 종료돼요." -ForegroundColor Cyan
 
 npm start

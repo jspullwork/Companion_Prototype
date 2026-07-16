@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
+import { exec } from "child_process";
 import { buildSystemPrompt, needsAnswer } from "./promptBuilder.js";
 import { generateNarrationStream, decideEvent, MODEL } from "./ollama.js";
 import {
@@ -199,8 +200,24 @@ app.post("/api/reset", async (req, res) => {
   }
 });
 
+// OS별 기본 브라우저로 URL을 여는 명령어가 달라서 플랫폼을 구분해서 실행한다.
+function openBrowser(url) {
+  const cmd =
+    process.platform === "win32"
+      ? `start "" "${url}"`
+      : process.platform === "darwin"
+      ? `open "${url}"`
+      : `xdg-open "${url}"`;
+  exec(cmd, (err) => {
+    if (err) console.error(`브라우저를 자동으로 열지 못했습니다. 직접 ${url} 로 접속해주세요.`);
+  });
+}
+
 const PORT = process.env.PORT || 3000;
+console.log("서버를 시작하는 중입니다...");
 app.listen(PORT, () => {
-  console.log(`Text adventure server running: http://localhost:${PORT}`);
+  const url = `http://localhost:${PORT}`;
+  console.log(`서버 가동 완료: ${url}`);
   console.log(`Using Ollama model: ${MODEL}`);
+  openBrowser(url);
 });
