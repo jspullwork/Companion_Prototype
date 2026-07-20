@@ -423,3 +423,17 @@ export async function decideEvent(scenario, tier, currentContext) {
 }
 
 export { MODEL };
+
+// 순수 함수들(외부 API 호출 없음)만 테스트 용도로 별도 export.
+// 회귀 테스트에서 실제 Ollama 호출 없이 이 함수들의 동작만 검증할 수 있도록 함.
+export {
+  normalizeText,
+  fixLatinIConfusion,
+  fixFullWidthPunctuation,
+  fixStrayHtmlTags,
+  sanitizeAffinityDelta,
+  lacksDialogue,
+  endsWithUnfulfilledSpeechPromise,
+  tryParse,
+  sanitizeChoices,
+};
