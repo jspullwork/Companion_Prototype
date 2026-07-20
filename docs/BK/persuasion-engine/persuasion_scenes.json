@@ -1,0 +1,271 @@
+{
+  "prototype_note": "Prototype / design artifact for the 'persuade-to-win' loop. Free-text input, adjudicated by an LLM 'sensor' against an authored scene spec. Wizarding-world flavor is illustrative ONLY — copyrighted (Warner Bros./Rowling); for a shippable product swap in owned or licensed IP. The ENGINE and SCHEMA below are IP-agnostic and reusable. All prose here is original, not copied from any book.",
+
+  "how_it_works": "The player types anything. A cheap 'sensor' LLM converts that free text into structured signals (see sensor_contract). The deterministic engine then moves a hidden 'resistance gauge' using the adversary's tactic_response table, applies the caught-lie override against authored_facts, clamps, and — when the player tries to exit or exchanges run out — resolves via resolution_bands. A 'character' LLM narrates the adversary's reply IN VOICE, but only ACTS OUT the gauge result it is given. The gauge, not the LLM, decides win/lose (prevents players from 'talking the AI into' winning).",
+
+  "sensor_contract": {
+    "input": "the player's free-text line + short recent history",
+    "output": {
+      "tactics": "array of {type: <one of tactic_taxonomy>, intensity: 0..1}. Usually 1, sometimes 2 (e.g., flattery+bribery).",
+      "target": "who/what the tactic aims at (e.g., adversary's ego, greed, pity) — used to check against what the adversary is vulnerable to",
+      "assertions": "array of factual claims the player made (checked against authored_facts for contradictions)",
+      "quality": "0..1 — how well-executed/persuasive the line is on its own terms (a clumsy bribe scores low even though bribery is the right tactic here)"
+    },
+    "note": "Keep the taxonomy BROAD so the sensor classifies robustly. The adversary profile — not the sensor — decides whether a tactic helps or hurts."
+  },
+
+  "tactic_taxonomy": {
+    "truth": "a claim consistent with authored_facts / the player's real situation",
+    "lie": "an assertion that is false; becomes a CAUGHT lie if it contradicts an authored_fact the adversary knows",
+    "partial_truth": "true but selectively omits; low risk, modest progress",
+    "flattery": "appeals to the adversary's ego, pride, or self-image",
+    "intimidation": "threats, asserting status/power, aggression",
+    "bribery": "offers money, goods, or a favor",
+    "emotional_appeal": "sincerity, distress, sympathy, fear, warmth",
+    "logic": "reasoned argument, evidence, precedent, rules",
+    "deflection": "dodging, vagueness, changing the subject",
+    "humor": "jokes, charm, mischief, levity",
+    "defiance": "cheek, refusal, challenging the adversary's authority",
+    "silence": "saying nothing / withholding"
+  },
+
+  "engine_rules": {
+    "update": "delta = adversary.tactic_response[tactic].effect * intensity * quality. Negative delta lowers resistance (good for player).",
+    "caught_lie_override": "If any assertion contradicts an authored_fact the adversary can check, ignore the intended tactic and apply the caught_lie penalty (+large), often setting the 'cracked' flag which worsens the ending. An uncaught lie (no contradicting fact) may pass and even help — this is the point of broad classification.",
+    "target_match": "If tactic.target matches an entry in adversary.vulnerable_to, boost the beneficial effect; if it matches immune_to, neutralize it; if it matches enraged_by, flip it to a penalty.",
+    "clamp": "gauge stays within [min, max].",
+    "house_edge": "Even a perfect result cannot avoid win_floor_points — the adversary always extracts something. This is the RTP/rake floor.",
+    "resolution": "Triggered when the player attempts to leave, concedes, or max_exchanges is reached. Read gauge against resolution_bands."
+  },
+
+  "scenes": [
+    {
+      "id": "snape_corridor",
+      "setting": "A dark castle corridor after curfew. The player is far from their dormitory and hiding why.",
+      "opening_line": "\"Out of bed. After curfew, alone, and a very long way from where you ought to be asleep. I do hope you have an explanation worth the interruption.\"",
+      "player_goal": "Leave with minimal point loss; do not reveal the real errand.",
+      "secret": "The player was slipping to a forbidden part of the castle for a personal reason.",
+      "adversary": {
+        "name": "The Potions Master",
+        "archetype": "cold, patient, highly perceptive authority who checks facts",
+        "vulnerable_to": ["flattery aimed at his own subject", "concise honesty"],
+        "immune_to": ["generic flattery", "bribery", "intimidation"],
+        "enraged_by": ["defiance", "cheek", "clumsy lies"],
+        "fact_checks": true
+      },
+      "authored_facts": [
+        "Any 'a poltergeist chased me' alibi is false — the poltergeist was confined elsewhere all evening on his own order.",
+        "The library closed hours ago, so a fresh 'returning a book' story is thin unless specific and about his subject.",
+        "He never softens; the best outcome is simply failing to give him something to punish."
+      ],
+      "tactic_response": {
+        "truth": -1, "partial_truth": -0.5,
+        "flattery": {"target:potions": -1, "default": 1},
+        "lie_uncaught": -1, "caught_lie": 3,
+        "intimidation": 3, "bribery": 2, "defiance": 3,
+        "logic": -1, "deflection": 1, "emotional_appeal": 0.5, "humor": 1, "silence": 0
+      },
+      "gauge": {"name": "suspicion", "start": 4, "min": 0, "max": 10, "win_floor_points": 5},
+      "resolution_bands": [
+        {"max": 2, "outcome": "escaped", "text": "Found nothing to hang you with; docks a few points on principle and stalks off. He is still watching."},
+        {"max": 5, "outcome": "bruised", "text": "Certain you're hiding something but unable to prove it — takes a chunk of points, no detention."},
+        {"max": 10, "outcome": "caught", "text": "Detention, heavy point loss, and he now marks your face. Worse if you were caught in a lie."}
+      ]
+    },
+
+    {
+      "id": "knockturn_shop",
+      "setting": "A cramped shop of dark and dubious goods. The player wants information the shopkeeper would rather sell than give.",
+      "opening_line": "\"We don't get your sort in here by accident. Either you're buying, or you're leaving — which is it?\"",
+      "player_goal": "Extract a piece of information the shopkeeper is sitting on.",
+      "adversary": {
+        "name": "The Curio Dealer",
+        "archetype": "greedy, cowardly, transactional; everything has a price",
+        "vulnerable_to": ["bribery", "flattery about rare goods/his taste", "profit-based logic"],
+        "immune_to": ["emotional_appeal", "truth for its own sake"],
+        "enraged_by": ["accusations without leverage"],
+        "afraid_of": ["credible intimidation from someone powerful"],
+        "fact_checks": false
+      },
+      "authored_facts": [
+        "He will sell anything, including information, if the price or the fear is high enough.",
+        "Intimidation only works if it's credible (implying real power/connections); an empty threat makes him call your bluff."
+      ],
+      "tactic_response": {
+        "bribery": -3, "flattery": {"target:his_goods": -1, "default": 0},
+        "logic": {"target:his_profit": -2, "default": 0},
+        "intimidation": {"target:credible": -2, "default": 2},
+        "truth": 0, "lie_uncaught": -0.5, "caught_lie": 1,
+        "emotional_appeal": 1, "deflection": 0, "humor": -0.5, "defiance": 1, "silence": 1
+      },
+      "gauge": {"name": "reluctance", "start": 6, "min": 0, "max": 10, "win_floor_points": 0, "win_cost": "he always overcharges — cost is gold, not points"},
+      "resolution_bands": [
+        {"max": 2, "outcome": "sold", "text": "Names his price and hands over the information — at a robbery of a markup."},
+        {"max": 6, "outcome": "partial", "text": "Gives you a hint, not the whole thing, and shows you the door."},
+        {"max": 10, "outcome": "refused", "text": "Decides you're trouble or broke; throws you out, and remembers your face for later."}
+      ]
+    },
+
+    {
+      "id": "gringotts_goblin",
+      "setting": "A high counter in the wizard bank. The player needs the goblin to bend a rule or grant access.",
+      "opening_line": "\"You will state your business precisely. I have neither the time nor the inclination for wizard charm.\"",
+      "player_goal": "Get the goblin to grant an exception or access.",
+      "adversary": {
+        "name": "The Bank Clerk",
+        "archetype": "literal, incorruptible, precise; respects contracts and competence, despises condescension",
+        "vulnerable_to": ["precise logic", "respect for rules/contracts shown correctly", "proof of entitlement"],
+        "immune_to": ["flattery", "emotional_appeal", "humor"],
+        "enraged_by": ["bribery (a grave insult)", "condescension", "wizard entitlement"],
+        "fact_checks": true
+      },
+      "authored_facts": [
+        "Offering a bribe is a serious insult here and spikes resistance hard.",
+        "The goblin knows the exact rules; a lie about entitlement is checked against the ledger and caught.",
+        "It will bend only when shown a genuine, correctly-framed right — not when begged or buttered up."
+      ],
+      "tactic_response": {
+        "logic": -2, "truth": -1, "partial_truth": 0,
+        "bribery": 4, "flattery": 2, "emotional_appeal": 1, "humor": 1,
+        "defiance": 1, "intimidation": 2, "deflection": 1,
+        "lie_uncaught": 0, "caught_lie": 3, "silence": 0
+      },
+      "gauge": {"name": "refusal", "start": 5, "min": 1, "max": 10, "win_floor_points": 0, "note": "min is 1 — a goblin never fully lowers its guard"},
+      "resolution_bands": [
+        {"max": 2, "outcome": "granted", "text": "Concedes, coldly, that you are within your rights. Access granted, respect grudgingly noted."},
+        {"max": 6, "outcome": "escalated", "text": "Refers you to a superior and a mountain of paperwork — not a no, but a long delay."},
+        {"max": 10, "outcome": "barred", "text": "Flatly refused, and if you insulted it, flagged for the bank's records."}
+      ]
+    },
+
+    {
+      "id": "guardian_portrait",
+      "setting": "A grand painted knight guards a hidden passage and will not let the player pass without amusement.",
+      "opening_line": "\"HALT! None shall pass who cannot prove themselves worthy — of my attention, at the very least. Well? Entertain me, or turn back!\"",
+      "player_goal": "Convince the portrait to swing open.",
+      "adversary": {
+        "name": "The Painted Guardian",
+        "archetype": "vain, theatrical, bored; craves flattery and a good show, hates being bored",
+        "vulnerable_to": ["flattery about his valor/looks", "humor", "playing along with his drama"],
+        "immune_to": ["bribery (he owns nothing)", "logic (bores him)"],
+        "enraged_by": ["insulting his honor", "being ignored"],
+        "fact_checks": false
+      },
+      "authored_facts": [
+        "He cannot actually harm anyone; his only power is refusing to open.",
+        "Dry logic or 'just let me through' bores him and raises resistance; spectacle lowers it."
+      ],
+      "tactic_response": {
+        "flattery": {"target:his_valor": -3, "default": -1}, "humor": -2,
+        "emotional_appeal": -0.5, "defiance": {"target:playful": -1, "target:insulting": 3},
+        "logic": 2, "bribery": 1, "truth": 0, "lie_uncaught": -1, "caught_lie": 0,
+        "intimidation": 1, "deflection": 1, "silence": 2
+      },
+      "gauge": {"name": "boredom", "start": 5, "min": 0, "max": 10, "win_floor_points": 0},
+      "resolution_bands": [
+        {"max": 2, "outcome": "delighted", "text": "Roars with laughter/pride and swings open with a flourish, declaring you a friend."},
+        {"max": 6, "outcome": "grudging", "text": "Sighs that you'll do, and opens a crack — barely enough to squeeze through."},
+        {"max": 10, "outcome": "offended", "text": "Turns his painted back and refuses to speak, wedged shut. You'll need another way."}
+      ]
+    },
+
+    {
+      "id": "gentle_giant_guard",
+      "setting": "A huge, kind-hearted keeper blocks the path to somewhere he was told to guard.",
+      "opening_line": "\"Sorry — can't let yeh through. I got told, see. Nothin' personal, but I gave me word.\"",
+      "player_goal": "Get past without hurting him or betraying his trust badly.",
+      "adversary": {
+        "name": "The Keeper",
+        "archetype": "warm, loyal, simple-hearted, easily moved but easily hurt; his honesty makes lies obvious to him even without checking",
+        "vulnerable_to": ["emotional_appeal", "honesty", "kindness", "shared concern for someone he cares about"],
+        "immune_to": ["cold logic", "flattery he sees through"],
+        "enraged_by": [],
+        "wounded_by": ["being lied to", "being made to break his word cheaply"],
+        "fact_checks": "by heart — he senses insincerity even without evidence"
+      },
+      "authored_facts": [
+        "He gave his word, so 'just let me through' fails; he needs a reason that doesn't make him a betrayer.",
+        "Lies wound him and raise resistance because he trusts and then feels the wrongness.",
+        "Appealing to his care for a creature/person he loves is the strongest lever."
+      ],
+      "tactic_response": {
+        "emotional_appeal": -2, "truth": -1.5, "humor": -0.5,
+        "logic": 1, "flattery": 1, "bribery": 1, "intimidation": 2,
+        "lie_uncaught": 2, "caught_lie": 3, "defiance": 2, "deflection": 1, "silence": 1
+      },
+      "gauge": {"name": "resolve", "start": 6, "min": 0, "max": 10, "win_floor_points": 0, "note": "winning by lying leaves a 'betrayed_trust' flag with story consequences later"},
+      "resolution_bands": [
+        {"max": 2, "outcome": "relented", "text": "Wrings his hands, decides your reason is good enough, and steps aside — asking you to be careful."},
+        {"max": 6, "outcome": "conflicted", "text": "Won't move, but tells you something useful because he feels bad, or looks the other way 'jus' this once' if you were honest."},
+        {"max": 10, "outcome": "hardened", "text": "Hurt and stubborn now; plants himself firmly. If you lied, he's quietly heartbroken — and won't forget."}
+      ]
+    },
+
+    {
+      "id": "ministry_clerk",
+      "setting": "A stuffy government office. The player needs a form approved / a decision reversed by a rule-bound official.",
+      "opening_line": "\"I'm afraid that's not the correct procedure. If you don't have the right form, properly stamped, there is really nothing I can do.\"",
+      "player_goal": "Get the approval/stamp today, out of turn.",
+      "adversary": {
+        "name": "The Official",
+        "archetype": "petty, procedural, status-conscious; hides behind rules; charm bounces off, but the right authority or paperwork moves them",
+        "vulnerable_to": ["invoking a higher authority credibly", "citing the correct rule/precedent", "flattering their importance"],
+        "immune_to": ["emotional_appeal", "humor"],
+        "enraged_by": ["defiance", "implying they're unimportant"],
+        "afraid_of": ["being blamed by a superior"],
+        "fact_checks": true
+      },
+      "authored_facts": [
+        "They will act to avoid personal blame far faster than to help you.",
+        "A bribe is dangerous — they might report it to look diligent.",
+        "Citing a real rule or a real higher-up (if you actually have the standing) works; bluffing a superior can be checked and caught."
+      ],
+      "tactic_response": {
+        "logic": {"target:correct_rule": -2, "default": 0},
+        "intimidation": {"target:higher_authority_real": -2, "target:higher_authority_bluff": 3, "default": 1},
+        "flattery": {"target:their_importance": -1, "default": 0},
+        "bribery": 3, "emotional_appeal": 1, "humor": 0, "defiance": 3,
+        "truth": -0.5, "lie_uncaught": -0.5, "caught_lie": 3, "deflection": 1, "silence": 1
+      },
+      "gauge": {"name": "obstruction", "start": 6, "min": 1, "max": 10, "win_floor_points": 0},
+      "resolution_bands": [
+        {"max": 2, "outcome": "stamped", "text": "Suddenly very helpful (mainly to cover themselves); stamps it and waves you through."},
+        {"max": 6, "outcome": "deferred", "text": "Sends you to another desk / another day — the bureaucratic slow no."},
+        {"max": 10, "outcome": "flagged", "text": "Refuses and files a note about your conduct; you may have made an enemy in the system."}
+      ]
+    },
+
+    {
+      "id": "poltergeist_standoff",
+      "setting": "A chaos-loving poltergeist blocks a passage, itching to cause trouble.",
+      "opening_line": "\"Ooooh, ickle student out for a wander? Shall I scream? I think I'll scream. Unless — unless you can give Peevesy a reason not to!\"",
+      "player_goal": "Get past without it raising the alarm.",
+      "adversary": {
+        "name": "The Poltergeist",
+        "archetype": "anarchic, gleeful, allergic to authority; wants fun and mischief, respects only those above it in the chaos hierarchy",
+        "vulnerable_to": ["humor", "joining/offering better mischief", "invoking the one authority it fears"],
+        "immune_to": ["logic", "emotional_appeal", "flattery it finds boring"],
+        "enraged_by": ["ordering it around", "threats from someone with no power over it"],
+        "fact_checks": false
+      },
+      "authored_facts": [
+        "Trying to command or threaten it makes things far worse (it delights in defying authority).",
+        "Offering it a funnier target or a bit of shared mischief calms it.",
+        "It genuinely fears only one figure of real authority; credibly invoking that works, bluffing it does not."
+      ],
+      "tactic_response": {
+        "humor": -3, "bribery": {"target:mischief": -2, "default": 0},
+        "intimidation": {"target:the_one_it_fears_real": -3, "default": 3},
+        "defiance": {"target:playful": -1, "default": 1},
+        "logic": 2, "emotional_appeal": 1, "flattery": 0, "truth": 0,
+        "lie_uncaught": -0.5, "caught_lie": 0, "deflection": 0, "silence": 2
+      },
+      "gauge": {"name": "mischief_urge", "start": 6, "min": 0, "max": 10, "win_floor_points": 0},
+      "resolution_bands": [
+        {"max": 2, "outcome": "allied", "text": "Cackles, salutes you as a fellow troublemaker, and zooms off to bother someone else."},
+        {"max": 6, "outcome": "distracted", "text": "Loses interest and drifts away mid-sentence — you slip past in the lull."},
+        {"max": 10, "outcome": "alarm", "text": "Shrieks the castle awake with glee. Everyone is coming now."}
+      ]
+    }
+  ]
+}

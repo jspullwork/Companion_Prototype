@@ -1,0 +1,107 @@
+:: StoryTitle
+Talk Your Way Out — The Corridor (Persuasion Scene Prototype)
+
+:: StoryData
+{
+  "ifid": "3F1C9D22-77A4-4B0E-9C1D-0A1B2C3D4E60",
+  "format": "Harlowe",
+  "format-version": "3.3.9",
+  "start": "Caught"
+}
+
+:: Caught
+The torches have burned low. You are three corridors from Gryffindor Tower and very much where you are not supposed to be, and you know—before you even turn around—that the cold coming up the passage behind you is not a draught.
+
+"Out of bed." Snape's voice arrives before he does, unhurried, as if he has all night and you are the entertainment. He stops just close enough. "After curfew, alone, and a very long way from where a first-year ought to be asleep. I do hope, for your sake, you have an explanation worth the interruption."
+
+(set: $suspicion to 4)
+(set: $claim to "none")
+(set: $cracked to false)
+
+Black eyes rest on you, patient as a spider.
+
+[["I couldn't sleep, sir. I was returning a library book."->BookClaim]]
+[["Peeves, sir. He was chasing me — I got turned around."->PeevesClaim]]
+[["Is walking after dark against the rules now, sir?"->Cheek]]
+
+:: BookClaim
+(set: $claim to "book")
+"A book." He says the word as though tasting it for spoilage. "How studious. How very convenient." He does not blink. "And what, precisely, were you reading that could not wait until a civilised hour?"
+
+(set: $suspicion to it - 1)
+
+[["Something for Potions, sir. I wanted to get ahead."->BookFlatter]]
+[["Just a novel. I lost track of time."->BookVague]]
+[["I'd rather not say, sir."->BookRefuse]]
+
+:: BookFlatter
+Something flickers behind his eyes—not warmth, never that, but a fractional recalibration. Flattery aimed at his own subject is at least *interesting* flattery.
+
+"Getting *ahead*," he repeats. "In my class. We shall see whether tonight's ambition survives Monday morning."
+
+(set: $suspicion to it - 1)
+[[Hold his gaze and say nothing more->Resolve]]
+
+:: BookVague
+"A novel." Flat. "You risked detention, and worse, for a *novel*, and you cannot name it." His head tilts a degree. "Try again."
+
+(set: $suspicion to it + 2)
+[["Actually — it was for Potions, sir. I didn't want to sound like a swot."->BookFlatter]]
+[[Shrug. "I read a lot, sir. Hard to keep track."->Resolve]]
+
+:: BookRefuse
+"You'd *rather not.*" A thin, dangerous quiet. "How refreshing, to be told by an eleven-year-old what I shall and shall not be permitted to know."
+
+(set: $suspicion to it + 3)
+[["I'm sorry, sir. It was just a Potions text — I was embarrassed to say."->BookFlatter]]
+[[Say nothing->Resolve]]
+
+:: PeevesClaim
+(set: $claim to "peeves")
+"Peeves." He lets it hang. Then, almost gently, the trap closes: "How curious. The Bloody Baron had Peeves bottled in the west tower the entire evening, on my own instruction. He has not been near this wing." A single step closer. "So. Shall we begin again — or shall you continue to waste a lie on a man who checks?"
+
+(set: $suspicion to it + 2)
+
+[["You're right, sir — I panicked. The truth is I couldn't sleep."->Backpedal]]
+[["Then it must have been a different poltergeist, sir."->PeevesDoubleDown]]
+[[Look at the floor and stay silent->Resolve]]
+
+:: PeevesDoubleDown
+"A *different poltergeist.*" The words could freeze the torches. "There is one poltergeist in this castle, as you are perfectly aware. You are not merely out of bed — you are lying to my face and doing it *badly.*"
+
+(set: $suspicion to it + 3)
+(set: $cracked to true)
+[["I'm sorry, sir. I couldn't sleep, that's all. That part's true."->Backpedal]]
+[[Say nothing->Resolve]]
+
+:: Backpedal
+He studies you for a long moment. Owning the lie has cost you nothing you had not already spent—but it is, at least, no longer *insulting* him.
+
+"Honesty. Late, and only when cornered, but honesty."
+(set: $suspicion to it - 1)
+[["I really couldn't sleep, sir. I'll go straight back."->Resolve]]
+
+:: Cheek
+"*Is walking against the rules.*" He does not raise his voice; he lowers it, which is worse. "Let me save you the trouble of discovering how many rules I can find when I am looking. And I am, now, looking."
+
+(set: $suspicion to it + 3)
+(set: $claim to "cheek")
+
+[["That was stupid. I'm sorry, sir — I couldn't sleep, that's the truth."->Backpedal]]
+[["Understood, sir."->Resolve]]
+
+:: Resolve
+Snape lets the silence stretch until it has weight. Whatever calculation runs behind those eyes, it is not one you are invited to see.
+
+(if: $suspicion <= 2)[
+He straightens, faintly disappointed to have found nothing to hang you with. "Bed. Now. If I see you in this corridor again I will assume the worst and act on it." He turns in a snap of black. **You are not caught — but he takes five points from Gryffindor on principle, because he always does.** <br><br>''Outcome: TALKED YOUR WAY OUT. (−5 points — the house always takes its rake.)''
+](else-if: $suspicion <= 5)[
+"You are hiding *something*," he says softly, "and I dislike not knowing what." He cannot prove it — so he does the next best thing. "Fifteen points from Gryffindor. Go, before I think of more." <br><br>''Outcome: SURVIVED, BRUISED. (−15 points, no detention. He's still watching you.)''
+](else:)[
+(if: $cracked is true)[A lie, caught and repeated — the worst thing you could have handed him. ]"You will serve detention," he says, and there is something almost like satisfaction in it, "and thirty points from Gryffindor. And I will remember your face." <br><br>''Outcome: CAUGHT. (−30 points + detention. Suspicion maxed — he now marks you.)''
+]
+
+<br>—
+<br>(Suspicion ended at (print: $suspicion)/10. Snape had a floor you could never get under: even flawless play costs points. That floor is the "house edge.")
+
+[[Play again->Caught]]

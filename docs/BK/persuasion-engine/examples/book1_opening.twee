@@ -1,0 +1,107 @@
+:: StoryTitle
+Wizarding School — Interactive Prototype (Book 1 Opening)
+
+:: StoryData
+{
+  "ifid": "9A7B2C10-4E33-4F58-8B21-0A1B2C3D4E5F",
+  "format": "Harlowe",
+  "format-version": "3.3.9",
+  "start": "Platform"
+}
+
+:: Platform
+Steam rolls low across the crowded platform, and the scarlet engine lets out a whistle that rattles your teeth. Trolleys clatter. Owls complain from their cages. Somewhere a mother is shouting about a forgotten scarf.
+
+You are eleven years old, a trunk at your feet, and absolutely no idea what you are doing.
+
+(set: $house to "undecided")
+(set: $courage to 0)
+(set: $ally to false)
+
+A whistle blows. Five minutes to departure.
+
+[[Shoulder your trunk and push straight onto the train->Compartment]]
+[[Ask the freckled boy struggling with a rat and a toad->MeetAlly]]
+
+:: MeetAlly
+The freckled boy blows a strand of hair off his face. "Bit mad, isn't it?" he says, wrestling his trunk. "First year too? Come on—there's a compartment down the back nobody's fought over yet."
+
+He sticks out a slightly grubby hand. You shake it. Just like that, the platform feels a little less enormous.
+
+(set: $ally to true)
+(set: $courage to it + 1)
+
+[[Follow him onto the train->Compartment]]
+
+:: Compartment
+The corridor sways as the train pulls out of the station, the platform sliding away into steam and then into green countryside. You find a compartment and drop into a seat by the window.
+
+(if: $ally is true)[Your new friend flops down opposite, already unwrapping something that might once have been a sandwich.]
+(else:)[You have the compartment to yourself. The quiet is nice. Mostly.]
+
+A trolley witch rattles past with sweets you have never heard of. You have exactly enough coins for one thing.
+
+[[Buy a handful of Chocolate Frogs to share->Frogs]]
+[[Save your coins—you might need them->SaveCoins]]
+
+:: Frogs
+The frogs try to leap off your lap and out the window; catching them is a two-person job, and by the time the last one is cornered you are both laughing too hard to breathe.
+
+(set: $courage to it + 1)
+(if: $ally is false)[A girl your age, hunting a lost toad down the corridor, pauses at the sound and decides you look like reasonable people. She sits. Now there are two of you—well, three, once the toad turns up.](set: $ally to true)
+
+[[The castle appears through the dark->Arrival]]
+
+:: SaveCoins
+You pocket the coins and watch the countryside blur past instead. Sensible. Your stomach disagrees loudly, but sensible.
+
+[[The castle appears through the dark->Arrival]]
+
+:: Arrival
+Night has fallen by the time the train slows. Across a black lake, a castle stands against the stars with more windows lit than you can count—turrets and towers stacked impossibly high.
+
+A voice booms over the crowd of first-years: "Firs'-years! Firs'-years this way! Mind the boats!"
+
+Your heart is doing something complicated. This is the part where everything changes, and you know it.
+
+[[Into the boats->Sorting]]
+
+:: Sorting
+The Great Hall is a storm of candlelight and floating flame, four long tables of students turning to look. At the front sits a battered, patched hat on a stool. One by one, names are called; the hat is placed on each head; it thinks, sometimes for a moment, sometimes for a long minute—and then it shouts out a house.
+
+Then it is your turn. The hat drops over your eyes. A small voice speaks, close and dry, as if it is reading you like a page.
+
+"Plenty here," it murmurs. "Now—where to put you? You get a say, you know. Most don't use it."
+
+[[Ask for the house of the brave->ChooseBrave]]
+[[Ask for the house of the clever->ChooseClever]]
+[[Say nothing and let the hat decide->ChooseHat]]
+
+:: ChooseBrave
+"Brave, is it?" The hat sounds amused. "You'll have to prove it, mind. Brave isn't a house—it's a habit." A pause. Then, aloud, so the whole hall can hear: "GRYFFINDOR!"
+
+(set: $house to "Gryffindor")
+[[Take your seat->Feast]]
+
+:: ChooseClever
+"Clever's a fine thing," the hat allows, "so long as you don't fall in love with your own cleverness." A pause. Then, aloud: "RAVENCLAW!"
+
+(set: $house to "Ravenclaw")
+[[Take your seat->Feast]]
+
+:: ChooseHat
+"Ah—one who trusts the reading. Rare. Rarer still to mean it." The hat hums to itself, weighing something you can't see. Then, aloud: (if: $courage >= 2)["GRYFFINDOR!"](set: $house to "Gryffindor")(else:)["HUFFLEPUFF!"](set: $house to "Hufflepuff")
+
+[[Take your seat->Feast]]
+
+:: Feast
+The table that claims you erupts, hands reaching to pull you down into a seat, and the golden plates fill with more food than you have seen in your life.
+
+You are in (print: $house).
+(if: $ally is true)[Across the hall, your friend catches your eye and grins—different table, maybe, but the same adventure.](else:)[You don't know a single soul here yet. That, you decide, is a problem you can fix by breakfast.]
+
+(if: $house is "Gryffindor" and $courage >= 2)[Somewhere above you, a staircase decides to move, and you feel—against all sense—like you were expected.]
+
+'''— End of prototype slice —'''
+
+This is where a full chapter would branch further. In the chat-as-game model, an LLM would narrate each passage in-character while this graph holds the truth: which passage you're in, your house, your courage, whether you have an ally.
