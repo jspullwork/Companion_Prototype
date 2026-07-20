@@ -63,7 +63,8 @@
 - `data/characters/` — 캐릭터 카드
 - `data/items.json` — 선물 아이템 카탈로그
 - `data/conversation.json`, `memory.json`, `state.json` — 플레이 진행 상태 (git에는 포함 안 됨, 로컬에서 자동 생성)
-- `planning.md` — 현재 단계 기획 문서 (히스토리는 `planning_history.md` 참고)
+- `planning.md` — 기획 문서 (현재 단계 + 이전 단계 히스토리 + 배포 로드맵 논의 포함)
+- `issues.md` — 플레이테스트로 발견한 결함/개선 이력 추적
 
 ## 알려진 제약
 
