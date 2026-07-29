@@ -60,8 +60,10 @@ Ollama 서버 없이 실행 가능한 회귀 테스트 모음 (`tests/`). 프롬
 - `OLLAMA_MODEL` — 사용할 Ollama 모델 (기본값 `gemma4:e4b`)
 - `OLLAMA_URL` — Ollama API 주소 (기본값 `http://localhost:11434`)
 - `PORT` — 서버 포트 (기본값 `3000`)
-- `DEBUG_RAW=1` — Ollama 원본 응답을 서버 콘솔에 출력
+- `DEBUG_RAW=1` — LLM 원본 응답을 서버 콘솔에 출력
 - `FORCE_JSON_MODE=false` — Ollama의 `format:"json"` 강제 옵션 끄기
+- `GEMINI_API_KEY` — Gemini API 키. 타이틀 화면의 "엔진: 로컬/Gemini" 토글로 Gemini를 선택했을 때만 필요 ([Google AI Studio](https://aistudio.google.com/)에서 무료 발급 가능)
+- `GEMINI_MODEL` — 서버 기본 Gemini 모델 (기본값 `gemini-2.5-flash`). 타이틀 화면에서 직접 모델을 고르면 그 값이 우선 적용되고, 이 환경변수는 그 선택이 없을 때만 쓰이는 폴백. 무료 일일 요청 한도(RPD)가 계정/모델별로 크게 다를 수 있어([Google AI Studio의 Rate Limits 페이지](https://aistudio.google.com/)에서 확인), 타이틀 화면에서 `Gemini 3.1 Flash Lite`(RPD 500) / `Gemma 4 26B`(RPD 14.4k) / `Gemma 4 31B`(RPD 14.4k) 중 선택 가능
 
 ## 프로젝트 구조
 
@@ -73,6 +75,8 @@ Ollama 서버 없이 실행 가능한 회귀 테스트 모음 (`tests/`). 프롬
 - `data/conversation.json`, `memory.json`, `state.json` — 플레이 진행 상태 (git에는 포함 안 됨, 로컬에서 자동 생성)
 - `planning.md` — 기획 문서 (현재 단계 + 이전 단계 히스토리 + 배포 로드맵 논의 포함)
 - `issues.md` — 플레이테스트로 발견한 결함/개선 이력 추적
+- `story-detective.md` — 신규 시나리오(탐정 미스터리) 스토리 콘텐츠 초안 (구현 전 설계 문서)
+- `tests/` — `npm test`로 실행하는 회귀 테스트
 
 ## 알려진 제약
 

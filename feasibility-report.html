@@ -1,0 +1,543 @@
+<title>AI 인터랙티브 스토리 프로토타입 — 실현 가능성 검토</title>
+<style>
+  :root {
+    --ink: #142521;
+    --ink-soft: #3d4d48;
+    --paper: #f2f4f0;
+    --panel: #e6eae5;
+    --panel-border: #c9d1c6;
+    --accent: #1f5c57;
+    --accent-soft: #dceae3;
+    --ok: #3e7a4e;
+    --ok-soft: #dfeee2;
+    --warn: #a6631b;
+    --warn-soft: #f3e3cd;
+    --rule: #c3ccc0;
+    --font-body: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo",
+      "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", "Roboto Mono", monospace;
+  }
+  :root[data-theme="dark"] {
+    --ink: #e7ece7;
+    --ink-soft: #aebab2;
+    --paper: #10201b;
+    --panel: #17281f;
+    --panel-border: #2b3d33;
+    --accent: #5cb6a5;
+    --accent-soft: #1c332c;
+    --ok: #74c98a;
+    --ok-soft: #17301f;
+    --warn: #e0a355;
+    --warn-soft: #33270f;
+    --rule: #2b3d33;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #e7ece7;
+      --ink-soft: #aebab2;
+      --paper: #10201b;
+      --panel: #17281f;
+      --panel-border: #2b3d33;
+      --accent: #5cb6a5;
+      --accent-soft: #1c332c;
+      --ok: #74c98a;
+      --ok-soft: #17301f;
+      --warn: #e0a355;
+      --warn-soft: #33270f;
+      --rule: #2b3d33;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 21px; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.9;
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (max-width: 560px) {
+    html { font-size: 18px; }
+  }
+  .page {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 5rem 2.5rem 7rem;
+    font-size: 1rem;
+  }
+
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding-bottom: 2.4rem;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 2.6rem;
+  }
+  .kicker {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  h1 {
+    font-size: clamp(1.6rem, 1.1rem + 2vw, 2.15rem);
+    line-height: 1.28;
+    margin: 0;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  .masthead-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+  .masthead-meta span b { color: var(--ink); font-weight: 600; }
+
+  .purpose {
+    font-size: 1.12rem;
+    line-height: 1.75;
+    color: var(--ink-soft);
+    max-width: 52em;
+    margin: 0.6rem 0 0;
+  }
+
+  /* verdict grid */
+  .verdict-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: var(--panel-border);
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 0 0 3rem;
+  }
+  .verdict-cell {
+    background: var(--paper);
+    padding: 1.7rem 1.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+  .verdict-tag {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.3rem 0.7rem;
+    border-radius: 3px;
+  }
+  .verdict-tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .verdict-tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .verdict-tag.neutral { background: var(--accent-soft); color: var(--accent); }
+  .verdict-cell p {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .verdict-cell p b { color: var(--ink); font-weight: 600; }
+
+  @media (max-width: 620px) {
+    .verdict-grid { grid-template-columns: 1fr; }
+  }
+
+  /* sections */
+  section { margin-bottom: 3.2rem; }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.7rem;
+    margin-bottom: 1.3rem;
+  }
+  .section-num {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  h2 {
+    font-size: 1.65rem;
+    margin: 0;
+    letter-spacing: -0.005em;
+    text-wrap: balance;
+  }
+  h3 {
+    font-size: 1.28rem;
+    margin: 2.2rem 0 1rem;
+    color: var(--ink);
+  }
+  p { margin: 0 0 1.5rem; max-width: 54em; font-size: 1.08rem; }
+  strong { font-weight: 700; }
+  ul, ol { margin: 0 0 1.5rem; padding-left: 1.5rem; max-width: 54em; }
+  li { margin-bottom: 0.75rem; font-size: 1.08rem; }
+
+  .lede {
+    font-size: 1.2rem;
+    line-height: 1.75;
+    color: var(--ink-soft);
+  }
+
+  /* exhibit blocks (evidence quotes) */
+  .exhibit {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-left: 3px solid var(--accent);
+    border-radius: 2px;
+    padding: 1.7rem 1.9rem;
+    margin: 1.5rem 0 1.8rem;
+    max-width: 58em;
+  }
+  .exhibit-label {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.9rem;
+    display: block;
+  }
+  .exhibit blockquote {
+    margin: 0;
+    font-size: 1.12rem;
+    color: var(--ink-soft);
+    font-style: italic;
+    line-height: 1.9;
+  }
+  .exhibit blockquote em {
+    font-style: normal;
+    font-weight: 700;
+    color: var(--warn);
+    background: var(--warn-soft);
+    padding: 0.03rem 0.28rem;
+    border-radius: 2px;
+  }
+
+  .finding {
+    display: flex;
+    gap: 0.9rem;
+    margin: 0 0 1.3rem;
+  }
+  .finding-icon {
+    flex: none;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 700;
+    margin-top: 0.15rem;
+  }
+  .finding-icon.ok { background: var(--ok-soft); color: var(--ok); }
+  .finding-icon.warn { background: var(--warn-soft); color: var(--warn); }
+  .finding p { margin: 0; font-size: 1.08rem; max-width: 52em; }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background: rgba(0,0,0,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+  :root[data-theme="dark"] code { background: rgba(255,255,255,0.1); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) code { background: rgba(255,255,255,0.1); }
+  }
+
+  .callout {
+    background: var(--accent-soft);
+    border-radius: 4px;
+    padding: 1.6rem 1.9rem;
+    font-size: 1.1rem;
+    line-height: 1.85;
+    color: var(--ink);
+    max-width: 58em;
+    margin: 1.6rem 0;
+  }
+  .callout b { color: var(--accent); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1.02rem;
+    margin: 1.2rem 0 1.6rem;
+  }
+  .table-wrap { overflow-x: auto; }
+  th, td {
+    text-align: left;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  th {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    font-weight: 600;
+  }
+
+  .options {
+    list-style: none;
+    margin: 0 0 1.3rem;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+  .options li {
+    display: flex;
+    gap: 1.1rem;
+    padding: 1.2rem 1.4rem;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 4px;
+  }
+  .options .opt-num {
+    font-family: var(--font-mono);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 1.1rem;
+    flex: none;
+  }
+  .options p { margin: 0; font-size: 1.08rem; line-height: 1.75; }
+
+  .questions li {
+    font-size: 1.08rem;
+    max-width: 54em;
+  }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    margin-top: 3.5rem;
+    padding-top: 1.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+
+  ::selection { background: var(--accent-soft); color: var(--ink); }
+</style>
+
+<div class="page">
+
+  <div class="masthead">
+    <span class="kicker">Internal Feasibility Review</span>
+    <h1>AI 인터랙티브 스토리 프로토타입<br>실현 가능성 검토 보고</h1>
+    <div class="masthead-meta">
+      <span>대상 프로젝트 <b>Companion_Prototype</b></span>
+      <span>검토 방식 <b>2개 시나리오 실측 + 자동 회귀 테스트</b></span>
+    </div>
+    <p class="purpose">사업 확장 검토를 위해 진행한 AI 캐릭터 롤플레이/인터랙티브 스토리 프로토타입의 기술적 실현 가능성을 정리한다. 결론을 미리 정해두지 않고, 실제로 검증된 것과 검증되지 않은 것을 구분해 의사결정 자료로 남긴다.</p>
+  </div>
+
+  <section id="summary">
+    <div class="section-head">
+      <span class="section-num">01</span>
+      <h2>한눈에 보는 결론</h2>
+    </div>
+    <div class="callout" style="margin-bottom:1.8rem;"><b>검증 범위 — 먼저 읽어야 할 전제</b><br>아래 결론은 시나리오 B(추리물) <b>1개</b>에 한정되며, 그 안에서도 전부 동일한 확실성으로 검증된 건 아님. 로컬 모델(Ollama)은 여러 플로우를 반복 재현해 비교적 두텁게 확인함. 반면 외부 API(Gemini, 실제 서비스에 쓰는 <code>gemini-3.1-flash-lite</code>)는 3개 플로우 중 <b>1개만</b> 올바른 모델로 재검증을 마쳤고, 나머지 2개는 검증 중 무효화되거나 재검증 전에 작업을 중단함. 즉 "안정화"는 <b>검증한 경로 안에서 반복 관찰된 특정 실패 패턴들이 사라졌다</b>는 뜻이지, 이 세계관 전체가 무결점임을 증명했다는 뜻이 아님.</div>
+    <div class="verdict-grid">
+      <div class="verdict-cell">
+        <span class="verdict-tag neutral">부분 검증됨</span>
+        <p><b>턴당 캐릭터 1명 발언</b> + 서버가 결정하는 게임 로직(이동·조사·단서·정답 판정)의 조합은, 검증한 경로(주로 Ollama, Gemini 일부) 안에서는 안정적으로 동작함. 캐릭터 수가 늘어도 이 원칙을 지키면 반복 검증됨 — 다만 Gemini 전체 커버리지는 미완료.</p>
+      </div>
+      <div class="verdict-cell">
+        <span class="verdict-tag warn">균열 확인됨</span>
+        <p><b>여러 캐릭터의 동시 등장</b>은 의도적으로 설계한 적 없지만 실제로 발생했고, 그때마다 서버 상태와 이야기가 어긋나는 문제로 이어짐. 코드 수정 없이 진단만 하고 미해결로 남김.</p>
+      </div>
+      <div class="verdict-cell">
+        <span class="verdict-tag warn">병목 확인됨</span>
+        <p>세계관 <b>1개</b>를, 그것도 완전히는 아니고 부분적으로 안정화하는 데 수십 라운드의 수정 사이클이 소요됨 — 이 페이스로는 "다량의 세계관" 준비가 불가능.</p>
+      </div>
+      <div class="verdict-cell">
+        <span class="verdict-tag neutral">인력 관점</span>
+        <p><b>프로토타입 검증까지는 소규모 인력</b>으로 가능함이 실증됨. 프로덕션 운영은 별도 엔지니어링 역량이 필요한 영역으로 판단됨.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="background">
+    <div class="section-head">
+      <span class="section-num">02</span>
+      <h2>배경 — 왜 이 프로젝트를 시작했나</h2>
+    </div>
+    <p>사업 확장 아이디어로, 로컬 LLM(Ollama) 및 외부 API(Gemini)를 활용한 AI 캐릭터 롤플레이/인터랙티브 스토리 프로토타입을 소규모 인력으로 자체 개발 시도함. 두 개의 시나리오로 검증을 진행함.</p>
+    <ul>
+      <li><b>시나리오 A · 데이팅 시뮬 ("안녕, 책방")</b> — 유저와 캐릭터 1명이 1:1로 대화하는 구조.</li>
+      <li><b>시나리오 B · 추리물 ("사라진 여명의 시계")</b> — 의뢰인 1명 + 용의자 3명, 유저가 장소를 옮겨 다니며 각 캐릭터와 대화하고 단서를 모아 범인을 지목하는 구조.</li>
+    </ul>
+    <p>시나리오 B가 캐릭터 수·상태(단서/장소/용의자 발견 여부)가 많은 만큼, "여러 캐릭터가 얽힌 세계관"의 실현 가능성을 판단하는 실질적인 테스트베드 역할을 함.</p>
+  </section>
+
+  <section id="validated">
+    <div class="section-head">
+      <span class="section-num">03</span>
+      <h2>검증된 것 — 가능하다고 말할 수 있는 영역</h2>
+    </div>
+
+    <h3>3-1. 1:1 대화는 처음부터 끝까지 안정적이었음</h3>
+    <p>시나리오 A는 프로젝트 전체 기간 동안 구조적인 문제가 거의 없었음. 캐릭터가 하나뿐이라 "숨겨야 할 정보"나 "다른 캐릭터와의 모순"이 애초에 발생하지 않기 때문으로 분석됨.</p>
+
+    <h3>3-2. "턴당 1명 발언" 원칙을 지키면 다중 캐릭터도 안정화됨</h3>
+    <p>시나리오 B는 초기(캐릭터 여러 명의 정보를 하나의 프롬프트에 다 넣는 방식)에는 다음과 같은 버그가 반복적으로 발생함:</p>
+    <ul>
+      <li>아직 등장하지 않은 인물이 갑자기 대화에 끼어듦</li>
+      <li>존재하지 않는 인물·사물·사건을 즉흥적으로 지어냄</li>
+      <li>범인이 아직 정답 판정 전인데 스스로 자백해버림</li>
+      <li>반대로 범인이 아닌 인물에게 "자백 금지" 규칙이 잘못 적용되어 캐릭터가 붕괴됨</li>
+    </ul>
+    <p>이 문제들은 개별 패치로는 계속 변형만 바뀌며 재발했음. 근본 원인은 <b>"한 프롬프트가 모든 캐릭터·모든 규칙을 동시에 책임지는 구조"</b> 자체였음.</p>
+    <p>해결책은 매 턴, 그 순간 실제로 대화하는 캐릭터 1명의 정보만 아는 좁은 프롬프트로 구조를 바꾸는 것이었음(다른 캐릭터의 정체·다른 장소 정보는 애초에 프롬프트에 없으므로 새어나갈 수 없음). 이후 재검증에서 다음이 모두 확인됨:</p>
+    <div class="finding">
+      <span class="finding-icon ok">✓</span>
+      <p>실제 범인이 직접 추궁받아도 자백하지 않고 자연스럽게 화제를 돌림</p>
+    </div>
+    <div class="finding">
+      <span class="finding-icon ok">✓</span>
+      <p>범인이 아닌 용의자는 자연스럽게 알리바이를 대며 부인함</p>
+    </div>
+    <div class="finding">
+      <span class="finding-icon ok">✓</span>
+      <p>아직 소개되지 않은 인물/사건 요소가 새어나가지 않음</p>
+    </div>
+    <div class="finding">
+      <span class="finding-icon ok">✓</span>
+      <p>정답을 맞혔을 때 직전의 부인 대사를 반복하지 않고 올바르게 자백/해결 서술로 전환됨</p>
+    </div>
+    <p style="color:var(--ink-soft); font-size:0.98rem;">위 4가지는 <b>Ollama(로컬 모델)</b>에서는 여러 플로우로 반복 재현해 확인함. <b>Gemini(실서비스 모델)</b>에서는 이 중 "진범 직접 추궁" 플로우 1개만 올바른 모델로 재검증을 마쳤고, 나머지(의뢰인 단독 플로우·비범인 용의자 플로우)는 무효화된 테스트 결과만 있거나 재검증 전에 작업을 멈춘 상태임.</p>
+    <div class="callout"><b>결론</b> — 캐릭터 수 자체는 문제가 아니었다. "한 순간에 몇 명이 동시에 말하게 하는가"가 문제였고, 발언을 1명으로 제한하는 설계 원칙을 지키면 <b>검증한 경로 안에서는</b> 안정적으로 확장 가능함이 반복 관찰됨. 다만 이건 이 세계관의 모든 경로·양쪽 엔진을 무결점으로 증명했다는 뜻은 아니며, 검증 범위는 위와 같이 제한적임.</div>
+  </section>
+
+  <section id="multichar">
+    <div class="section-head">
+      <span class="section-num">04</span>
+      <h2>여러 캐릭터가 "동시에 등장"해서 실제로 발생한 문제</h2>
+    </div>
+    <p class="lede">3-2의 해결책은 "1턴에 1명만 <b>발언</b>하게" 만드는 것이었을 뿐, "1턴에 1명만 <b>등장</b>하게" 만드는 장치는 아니었음. 실제로 이 둘의 차이가 문제를 일으킨 사례가 자동 테스트 중 발견됨.</p>
+
+    <h3>4-1. 서버 상태와 이야기 내용이 어긋난 실제 사례</h3>
+    <p>유저가 "엔델로프네 낚시가게로 이동한다"고 입력했으나, 그 장소는 아직 게임상 해금되지 않은 상태였음(서버는 이를 정식 이동으로 처리하지 않고 일반 대화로 넘김). 그런데 모델은 의뢰인 소피아가 플레이어를 따라 엔델로프의 가게까지 함께 이동한 것처럼 서술함:</p>
+
+    <div class="exhibit">
+      <span class="exhibit-label">Exhibit A — 이동 시도 턴 narration</span>
+      <blockquote>"소피아 로렌스는 당신의 뒤를 따라와 숨을 고르고 있다... 엔델로프가 가게 안에서 무언가를 정리하다 말고 <em>당신들</em>을 돌아보았다."</blockquote>
+    </div>
+
+    <p>문제는 여기서 끝나지 않고 <b>다음 턴까지 이어짐</b>. 서버의 실제 상태(플레이어 위치)는 여전히 원래 장소(전시장)인데, 바로 다음 턴의 이야기는 이렇게 서술됨:</p>
+
+    <div class="exhibit">
+      <span class="exhibit-label">Exhibit B — 바로 다음 턴 narration + 선택지</span>
+      <blockquote>"전시장 홀에서부터 느껴지던 미세한 긴장감이 <em>이 좁은 골목</em>까지 밀려들어 온 듯하다."<br>선택지 중 하나: <em>"엔델로프에게 직접 추궁해본다"</em></blockquote>
+    </div>
+
+    <p>즉 <b>서버는 플레이어가 아직 전시장에 있다고 판단하는데, 이야기는 이미 다른 장소로 넘어가 있고, 그 자리에 없어야 할 인물에게 말을 거는 선택지까지 제시함.</b> 유저가 실제로 그 선택지를 골랐다면, 서버는 그 메시지를 여전히 "전시장의 소피아"에게 가는 대화로 처리했을 것 — 이야기 흐름과 실제 판정 로직이 서로 다른 사건을 진행하는 상황이 벌어짐.</p>
+
+    <p>별도의 실행에서는 더 노골적인 자기모순도 확인됨: 소피아가 "조심히 다녀오세요"(안 따라간다는 뜻)라고 말한 바로 다음 문장에서, 다른 인물이 "당신들을 바라보고 있었다"고 묘사됨 — 같은 응답 안에서 소피아의 동행 여부가 스스로 모순됨.</p>
+
+    <h3>4-2. 왜 이게 중요한가</h3>
+    <div class="finding">
+      <span class="finding-icon warn">!</span>
+      <p><b>상태 관리 모델 자체가 "1명"을 전제로 설계돼 있음</b> — 서버는 "플레이어가 어느 장소에 있고 그 장소의 거주자가 누구인가"만 추적함. "지금 이 장면에 정확히 누가 함께 있는가"라는 개념이 데이터 구조 자체에 없음.</p>
+    </div>
+    <div class="finding">
+      <span class="finding-icon warn">!</span>
+      <p><b>기존 방어 로직은 "발언"만 감지하고 "등장"은 감지하지 않음</b> — 허락 안 된 인물이 대사를 하면 걸러내는 코드는 있지만, 대사 없이 장면에 등장하는 것은 전혀 체크하지 않음. 위 사례들 모두 이 감지망을 그대로 통과함.</p>
+    </div>
+    <div class="finding">
+      <span class="finding-icon warn">!</span>
+      <p><b>한 번의 이탈이 이후 턴까지 오염됨</b> — 생성된 이야기는 대화 기록에 저장되어 다음 프롬프트에 다시 들어가므로, 한 번의 착오가 단발성으로 끝나지 않고 이후 턴들까지 그 허구를 계속 참조하게 됨.</p>
+    </div>
+
+    <div class="callout"><b>결론</b> — 지금까지 관찰된 건 "의도적으로 설계한 멀티캐릭터 씬"이 아니라, 모델이 규칙을 살짝 벗어나 우연히 캐릭터를 겹쳐 놓은 부작용이었다. 그런데 그 부작용조차 서버 상태와 이야기 사이에 실제 균열을 만들었고, 기존 감지 로직은 이를 전혀 잡아내지 못했다. 여러 캐릭터가 의도적으로 동시에 등장·대화하는 기능을 실제로 지원하려면 (1) "지금 장면에 누가 있는가"를 서버가 명시적으로 추적하는 새로운 상태 모델, (2) 허락되지 않은 인물의 "등장" 자체를 감지하는 새로운 코드가 둘 다 필요하며, 이번 프로젝트에는 둘 다 없음.</div>
+  </section>
+
+  <section id="residual">
+    <div class="section-head">
+      <span class="section-num">05</span>
+      <h2>LLM 특유의 잔여 리스크</h2>
+    </div>
+    <p class="lede">완전히 0으로 만들 수 없는 부분. 4장과 별개로, 프롬프트를 아무리 다듬어도 남는 두 종류의 결함이 확인됨.</p>
+    <ul>
+      <li><b>형식 결함</b> — 드물게 캐릭터의 대사 형식이 깨져서, 서버가 안전하게 "다시 말해달라"는 안내 문구로 대체함(이야기가 깨지진 않지만 몰입은 끊김).</li>
+      <li><b>확률적 편차</b> — 같은 질문에 같은 프롬프트를 줘도, 특정 질문 유형에서 모델이 이따금 없는 설정을 지어내는 현상이 관찰됨. 원인이 프롬프트 누락이 아니라 모델의 샘플링(생성 다양성) 자체인 것으로 판단됨.</li>
+    </ul>
+    <div class="callout">이건 프롬프트 엔지니어링으로 완전히 제거할 수 있는 종류의 결함이 아님. "0%로 만들기"가 아니라 <b>낮은 빈도로 관리하고, 걸렸을 때 이야기가 망가지지 않게 안전한 폴백을 두는 것</b>이 현실적 목표임.</div>
+  </section>
+
+  <section id="bottleneck">
+    <div class="section-head">
+      <span class="section-num">06</span>
+      <h2>구조적 병목 — "다량의 세계관"을 준비하는 문제</h2>
+    </div>
+    <p>시나리오 B 하나(캐릭터 4명, 단서 5개짜리 소규모 추리물)를 지금 수준(3장에서 밝힌 제한적 검증 범위)까지 끌어올리는 데 다음이 필요했음:</p>
+    <ul>
+      <li>수십 차례의 "재생 → 버그 발견 → 원인 분석 → 수정 → 재검증" 사이클</li>
+      <li>별도의 자동 테스트 도구 신규 개발(캐릭터별 대화 흐름을 재생하고 자동으로 이상 여부를 확인하는 스크립트)</li>
+      <li>로컬 모델(Ollama)과 외부 API(Gemini) 양쪽에서 각각 별도로 재현·검증</li>
+    </ul>
+    <p><b>이 페이스를 그대로 세계관 개수에 곱하면, 서비스에 필요한 "다량의 서로 다른 세계관"을 준비하는 건 지속 가능한 방식이 아님.</b> 이걸 감당하려면 다음과 같은 선행 투자가 필요함:</p>
+    <ul>
+      <li>캐릭터/규칙 데이터를 넣으면 자동으로 회귀 테스트 흐름이 만들어지는 도구화</li>
+      <li>세계관 작성자가 실수해도 구조적으로 버그가 덜 생기게 하는 콘텐츠 작성 가이드/제약(스키마 수준의 가드레일)</li>
+    </ul>
+    <p>이런 도구/가이드 없이 "사람이 매번 손으로 반복 검증"하는 현재 방식으로는, 세계관을 늘릴수록 QA 비용이 거의 비례해서(혹은 그 이상으로) 늘어남.</p>
+  </section>
+
+  <section id="production">
+    <div class="section-head">
+      <span class="section-num">07</span>
+      <h2>프로토타입과 프로덕션은 다른 일이라는 점</h2>
+    </div>
+    <p>이번 작업으로 증명된 건 <b>"하나의 세계관이 개념적으로 동작하는가"</b>임 — 이건 확인됐음. 그러나 실제 서비스 운영은 다른 성격의 일이 필요함:</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>필요 요소</th><th>현재 상태</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>자동화된 회귀 테스트 인프라</td><td>임시 스크립트 수준 (정식화 필요)</td></tr>
+          <tr><td>콘텐츠 스키마 검증/가드레일</td><td>없음</td></tr>
+          <tr><td>프로덕션 모니터링</td><td>없음</td></tr>
+          <tr><td>지속적인 회귀 방지 프로세스</td><td>없음</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>이 항목들은 소규모 인력의 역량 부족 문제가 아니라, 이 정도 규모의 서비스라면 원래 별도 엔지니어링 리소스가 붙어야 하는 영역으로 판단됨.</p>
+  </section>
+
+  <section id="options">
+    <div class="section-head">
+      <span class="section-num">08</span>
+      <h2>권고 옵션</h2>
+    </div>
+    <p class="lede">택일 또는 조합.</p>
+    <ul class="options">
+      <li><span class="opt-num">A</span><p><b>스코프를 좁혀서 지속</b> — 1:1 대화 또는 "턴당 캐릭터 1명 발언" 구조(검증된 영역)로 서비스 범위를 한정하고, 여러 캐릭터가 동시에 등장·대화하는 기능은 로드맵에서 제외하거나 후순위로 미룸.</p></li>
+      <li><span class="opt-num">B</span><p><b>고위험 영역 소규모 검증 우선</b> — 여러 캐릭터 동시 등장이 서비스에 꼭 필요하다면, 전체 투자를 결정하기 전에 "누가 지금 이 장면에 있는가"를 추적하는 상태 모델과 감지 로직부터 소규모로 만들어 검증함.</p></li>
+      <li><span class="opt-num">C</span><p><b>도구화에 선투자</b> — 세계관을 다량으로 찍어내야 하는 게 목표라면, 콘텐츠→자동 테스트 파이프라인과 작성 가이드라인부터 만드는 데 먼저 투자. 이후 세계관 추가 비용을 낮춤.</p></li>
+      <li><span class="opt-num">D</span><p><b>엔지니어링 리소스 결합</b> — 소규모 인력 단독이 아니라 소프트웨어 엔지니어링 리소스(정직원이든 외주든)를 결합해 프로덕션화 트랙을 별도로 가져감.</p></li>
+    </ul>
+  </section>
+
+  <footer>
+    Companion_Prototype · 실현 가능성 검토 보고 · 내부 검토용
+  </footer>
+
+</div>

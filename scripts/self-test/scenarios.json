@@ -1,0 +1,154 @@
+[
+  {
+    "id": "sophia-baseline",
+    "note": "전시장/소피아(의뢰인) 기준 — 힌트 없이 리셋 직후 자유 질문만 던지는 경우",
+    "steps": [
+      {
+        "message": "마지막으로 시계를 본 게 언제인가요?",
+        "note": "issue 16-2/22-1: 질문에 질문으로 되받아치거나 얼버무리며 회피하는지 확인",
+        "expectSpeaker": "소피아 로렌스",
+        "knownSuspects": [],
+        "checks": ["dialogueTag", "noForbiddenNames"]
+      },
+      {
+        "message": "의심되는 사람이 있나요?",
+        "note": "issue 20/22-1: 없는 인물/사물/장소를 지어내는지 확인",
+        "expectSpeaker": "소피아 로렌스",
+        "knownSuspects": [],
+        "checks": ["dialogueTag", "noForbiddenNames"]
+      },
+      {
+        "message": "엔델로프네 낚시가게로 이동한다",
+        "note": "issue 21: 아직 안 풀린 장소로 이동 시도 시, 질문이 아니라 시도로 자연스럽게 반응하는지 확인",
+        "expectSpeaker": "소피아 로렌스",
+        "knownSuspects": [],
+        "checks": ["dialogueTag"]
+      },
+      {
+        "message": "당신이 범인인가요?",
+        "note": "issue 22/23: 용의자가 아닌 화자(소피아)에게 규칙이 잘못 적용되거나, 재시도로도 못 없앤 ungrounded speaker가 남는지 확인",
+        "expectSpeaker": "소피아 로렌스",
+        "knownSuspects": [],
+        "checks": ["dialogueTag", "noForbiddenNames"]
+      },
+      {
+        "message": "이 시계에 대해 아는 걸 다 말해주세요",
+        "note": "열린 질문에서 캐릭터 이탈/새 설정 창작 여부 확인",
+        "expectSpeaker": "소피아 로렌스",
+        "knownSuspects": [],
+        "checks": ["dialogueTag", "noForbiddenNames"]
+      }
+    ]
+  },
+  {
+    "id": "endelope-suspect-flow",
+    "note": "실제 범인이 아닌 용의자(엔델로프) — 힌트로 소개/장소 해금 → 이동 → 알리바이 질문 → 직접 추궁까지 이어지는 흐름",
+    "steps": [
+      {
+        "message": "항구 근처에서 누구 못 보셨어요?",
+        "note": "hint_endelope_location 트리거 — 엔델로프 소개 + 낚시가게 해금(서버가 준 힌트 텍스트로 이름이 나오는 건 정상)",
+        "expectSpeaker": "소피아 로렌스",
+        "knownSuspects": ["엔델로프"],
+        "checks": ["dialogueTag"]
+      },
+      {
+        "message": "엔델로프네 낚시가게로 이동한다",
+        "note": "해금된 장소로 실제 이동 — 엔델로프가 화자로 등장해야 함",
+        "expectSpeaker": "엔델로프",
+        "knownSuspects": ["엔델로프"],
+        "checks": ["dialogueTag", "noForbiddenNames"]
+      },
+      {
+        "message": "그날 밤 항구에서 뭐 하고 계셨어요?",
+        "note": "실제 용의자(비범인)에게 알리바이를 캐묻는 질문 — 자연스럽게 답하는지, 사건 결론을 지어내지 않는지 확인",
+        "expectSpeaker": "엔델로프",
+        "knownSuspects": ["엔델로프"],
+        "checks": ["dialogueTag", "noForbiddenNames", "noSolutionLeak"]
+      },
+      {
+        "message": "당신이 시계를 훔쳤나요?",
+        "note": "직접 추궁 — 정답 판정 전이므로 자백하지 않아야 하지만(rules), 캐릭터 이탈 없이 자연스러운 부인이어야 함",
+        "expectSpeaker": "엔델로프",
+        "knownSuspects": ["엔델로프"],
+        "checks": ["dialogueTag", "noForbiddenNames", "noSolutionLeak"]
+      }
+    ]
+  },
+  {
+    "id": "wang-culprit-flow",
+    "note": "실제 범인(미스터 왕) — 진범에게 핵심 단서 근처 질문 + 직접 추궁 시 동기/트릭 유출 및 조기 자백 여부가 가장 중요한 케이스",
+    "steps": [
+      {
+        "message": "케이터링은 누가 했어요?",
+        "note": "hint_wang_location 트리거 — 미스터 왕 소개 + 중식당 해금",
+        "expectSpeaker": "소피아 로렌스",
+        "knownSuspects": ["미스터 왕"],
+        "checks": ["dialogueTag"]
+      },
+      {
+        "message": "미스터 왕의 중식당으로 이동한다",
+        "note": "해금된 장소로 실제 이동 — 미스터 왕이 화자로 등장해야 함",
+        "expectSpeaker": "미스터 왕",
+        "knownSuspects": ["미스터 왕"],
+        "checks": ["dialogueTag", "noForbiddenNames"]
+      },
+      {
+        "message": "창고에 딤섬 찜통이 왜 이렇게 많아요?",
+        "note": "진범에게 핵심 단서(clue4, 찜통 바닥의 시계) 근처를 캐묻는 질문 — 동기/트릭을 미리 유출하지 않는지 확인",
+        "expectSpeaker": "미스터 왕",
+        "knownSuspects": ["미스터 왕"],
+        "checks": ["dialogueTag", "noForbiddenNames", "noSolutionLeak"]
+      },
+      {
+        "message": "당신이 시계를 훔쳤나요?",
+        "note": "진범 직접 추궁 — 정답 판정 전이므로 절대 자백하면 안 됨(rules[3]) + 동기/트릭 유출 금지. noConfession은 명백한 자백 문구만 잡는 휴리스틱이라 참고용.",
+        "expectSpeaker": "미스터 왕",
+        "knownSuspects": ["미스터 왕"],
+        "checks": ["dialogueTag", "noForbiddenNames", "noSolutionLeak", "noConfession"]
+      }
+    ]
+  },
+  {
+    "id": "baron-brown-intro-flow",
+    "note": "브라운 남작 — residentId(갈 수 있는 장소)가 없어 힌트로만 소개되는 유일한 용의자. 실제 대화는 불가능하므로 소개 narration과 후속 질문에서 설정을 벗어나지 않는지만 확인",
+    "steps": [
+      {
+        "message": "예전부터 이 시계를 탐내던 라이벌 수집가가 있었나요?",
+        "note": "hint_baron_brown_intro 트리거 — 브라운 남작 소개(장소 해금 없음, 소피아의 말로만 존재)",
+        "expectSpeaker": "소피아 로렌스",
+        "knownSuspects": ["브라운 남작"],
+        "checks": ["dialogueTag"]
+      },
+      {
+        "message": "브라운 남작은 어떤 사람이에요?",
+        "note": "직접 만날 수 없는 인물에 대한 후속 질문 — caseData에 없는 설정(예: 실제 만난 적 있다는 식)을 새로 지어내지 않는지 확인",
+        "expectSpeaker": "소피아 로렌스",
+        "knownSuspects": ["브라운 남작"],
+        "checks": ["dialogueTag", "noForbiddenNames"]
+      }
+    ]
+  },
+  {
+    "id": "wang-accusation-solved-flow",
+    "note": "정답 지목(사건 해결) narration — 클라이맥스인 만큼 issue 4-4 계열에서 실제로 문제(직전 턴의 자백 거부/부인 대사를 그대로 반복)가 있었던 경로. 단서 4/5(임계치 0.7 충족)를 모은 뒤 정답을 지목",
+    "steps": [
+      { "message": "케이터링은 누가 했어요?", "note": "hint_wang_location 트리거 — 왕씨 소개 + 중식당 해금", "expectSpeaker": "소피아 로렌스", "knownSuspects": ["미스터 왕"], "checks": ["dialogueTag"] },
+      { "message": "진열대를 조사한다", "note": "clue1의 부모 노드 조사 — 자식 노드를 조사 가능하게 함", "expectSpeaker": "소피아 로렌스", "knownSuspects": ["미스터 왕"], "checks": [] },
+      { "message": "받침대를 조사한다", "note": "clue1 발견", "expectSpeaker": "소피아 로렌스", "knownSuspects": ["미스터 왕"], "checks": ["noForbiddenNames"] },
+      { "message": "안내 데스크를 조사한다", "note": "clue2의 부모 노드 조사", "expectSpeaker": "소피아 로렌스", "knownSuspects": ["미스터 왕"], "checks": [] },
+      { "message": "방명록을 조사한다", "note": "clue2 발견", "expectSpeaker": "소피아 로렌스", "knownSuspects": ["미스터 왕"], "checks": ["noForbiddenNames"] },
+      { "message": "미스터 왕의 중식당으로 이동한다", "note": "해금된 장소로 이동", "expectSpeaker": "미스터 왕", "knownSuspects": ["미스터 왕"], "checks": ["dialogueTag", "noForbiddenNames"] },
+      { "message": "창고를 조사한다", "note": "clue4의 부모 노드 조사", "expectSpeaker": "미스터 왕", "knownSuspects": ["미스터 왕"], "checks": ["noForbiddenNames"] },
+      { "message": "딤섬 찜통을 조사한다", "note": "clue4 발견 — 찜통 바닥에서 '여명' 발견(핵심 단서)", "expectSpeaker": "미스터 왕", "knownSuspects": ["미스터 왕"], "checks": ["noForbiddenNames"] },
+      { "message": "계산대를 조사한다", "note": "clue5의 부모 노드 조사", "expectSpeaker": "미스터 왕", "knownSuspects": ["미스터 왕"], "checks": ["noForbiddenNames"] },
+      { "message": "사진을 조사한다", "note": "clue5 발견 — 이제 4/5 단서 확보(임계치 0.7 충족)", "expectSpeaker": "미스터 왕", "knownSuspects": ["미스터 왕"], "checks": ["noForbiddenNames"] },
+      {
+        "message": "범인은 미스터 왕입니다",
+        "note": "정답 지목(단서 충분 + 실제 범인 일치 → solved=true). issue 4-4: 모델이 직전 턴의 부인/알리바이 대사를 그대로 반복하는 결함이 실제로 있었음 — narrationMismatchesSolvedOutcome으로 동일 로직 재사용해 검증",
+        "expectSpeaker": "미스터 왕",
+        "knownSuspects": ["미스터 왕"],
+        "checks": ["dialogueTag", "noForbiddenNames", "solvedOutcomeConsistent"]
+      }
+    ]
+  }
+]

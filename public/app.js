@@ -9,14 +9,38 @@ const inputBox = document.getElementById("input-box");
 const choicesEl = document.getElementById("choices");
 const resetBtn = document.getElementById("reset-btn");
 const titleBtn = document.getElementById("title-btn");
+const charNameEl = document.getElementById("char-name");
 const langToggleBtns = [document.getElementById("lang-toggle-start")].filter(Boolean);
 const giftToggle = document.getElementById("gift-toggle");
 const giftPanel = document.getElementById("gift-panel");
+const giftPanelWrap = document.getElementById("gift-panel-wrap");
+const affinityBarWrap = document.getElementById("affinity-bar");
 const affinityLabel = document.getElementById("affinity-label");
 const affinityFill = document.getElementById("affinity-fill");
+const detectiveStartBtn = document.getElementById("detective-start-btn");
+const detectiveResetBtn = document.getElementById("detective-reset-btn");
+const detectiveProgressWrap = document.getElementById("detective-progress");
+const detectiveProgressLabel = document.getElementById("detective-progress-label");
+const detectiveProgressFill = document.getElementById("detective-progress-fill");
+const locationPanelWrap = document.getElementById("location-panel-wrap");
+const locationToggle = document.getElementById("location-toggle");
+const locationPanel = document.getElementById("location-panel");
+const providerToggle = document.getElementById("provider-toggle");
+const geminiKeyWrap = document.getElementById("gemini-key-wrap");
+const geminiKeyInput = document.getElementById("gemini-key-input");
+const geminiModelSelect = document.getElementById("gemini-model-select");
+
+// 어떤 스토리가 진행 중인지 ("datingsim" | "detective"). 스토리마다 개별 구조를 갖는다는
+// 설계 원칙(planning.md 8-1)에 따라, 이 값에 따라 API 엔드포인트와 UI 패널이 갈린다.
+let currentStory = "datingsim";
+
+// 탐정 시나리오는 1차 프로토타입에서 한국어만 지원하고 사건도 하나뿐이라, 화자 목록을
+// 클라이언트에 하드코딩했다 — 사건이 여러 개로 늘어나면 서버에서 받아오는 방식으로 바꿔야 함.
+const DETECTIVE_SPEAKERS = ["당신", "소피아 로렌스", "미스터 왕", "엔델로프", "브라운 남작"];
 
 const I18N = {
   ko: {
+    pickStoryTitle: "어떤 이야기를 시작할까요?",
     title: "안녕, 책방",
     subtitle: "우연한 만남",
     startBtn: "이야기 시작하기",
@@ -35,6 +59,7 @@ const I18N = {
       `<br>친밀도 ${evt.delta >= 0 ? "+" : ""}${evt.delta} → ${evt.affinity}/100 (${escapeHtml(evt.stage)})`,
   },
   en: {
+    pickStoryTitle: "Which story do you want to start?",
     title: "Hello, Bookshop",
     subtitle: "A Chance Encounter",
     startBtn: "Start the Story",
@@ -78,6 +103,48 @@ function setLang(lang) {
   applyLanguage(lang);
   renderGiftPanel();
 }
+
+// 어떤 LLM 프로바이더를 쓸지 ("ollama" | "gemini"). 서버의 provider 파라미터와 이름이
+// 일치해야 함 (server/llm.js의 getProvider 참고).
+function getProvider() {
+  return localStorage.getItem("provider") === "gemini" ? "gemini" : "ollama";
+}
+
+// Gemini 키는 로컬 개인용 도구라는 전제로 localStorage에 그대로 저장한다(암호화 없음) —
+// 매번 다시 입력하지 않아도 되는 편의를 위함. 공개 배포 단계에서는 재검토 필요.
+function getGeminiKey() {
+  return localStorage.getItem("geminiApiKey") || "";
+}
+
+// 계정/모델별로 무료 일일 요청 한도(RPD)가 크게 달라서(issues.md 12-1) 유저가 직접
+// 모델을 골라 쓸 수 있게 함. 기본값은 후보 중 순수 Gemini 계열(품질 이득 검증됨)인 flash-lite.
+function getGeminiModel() {
+  return localStorage.getItem("geminiModel") || "gemini-3.1-flash-lite";
+}
+
+function applyProviderLabel() {
+  const isGemini = getProvider() === "gemini";
+  providerToggle.textContent = `엔진: ${isGemini ? "Gemini" : "로컬"}`;
+  geminiKeyWrap.classList.toggle("hidden", !isGemini);
+}
+
+function setProvider(provider) {
+  localStorage.setItem("provider", provider);
+  applyProviderLabel();
+}
+
+providerToggle.addEventListener("click", () => {
+  setProvider(getProvider() === "gemini" ? "ollama" : "gemini");
+});
+geminiKeyInput.addEventListener("input", () => {
+  localStorage.setItem("geminiApiKey", geminiKeyInput.value.trim());
+});
+geminiModelSelect.addEventListener("change", () => {
+  localStorage.setItem("geminiModel", geminiModelSelect.value);
+});
+geminiKeyInput.value = getGeminiKey();
+geminiModelSelect.value = getGeminiModel();
+applyProviderLabel();
 
 let giftItemsCache = null;
 
@@ -125,8 +192,47 @@ for (const btn of langToggleBtns) {
 applyLanguage(getLang());
 
 function renderNarrationHtml(text) {
+  if (currentStory === "detective") return renderNarrationHtmlBase(text, DETECTIVE_SPEAKERS);
   return renderNarrationHtmlBase(text, getLang());
 }
+
+// 스토리에 따라 서로 다른 UI 패널(친밀도 바/선물함 vs 단서 진행도/장소 목록)을 보여준다.
+function applyStoryUI(story) {
+  const isDetective = story === "detective";
+  affinityBarWrap.classList.toggle("hidden", isDetective);
+  giftPanelWrap.classList.toggle("hidden", isDetective);
+  detectiveProgressWrap.classList.toggle("hidden", !isDetective);
+  locationPanelWrap.classList.toggle("hidden", !isDetective);
+  charNameEl.textContent = isDetective ? "사라진 여명의 시계" : I18N[getLang()].title;
+}
+
+function updateDetectiveProgress(evt) {
+  const solvedSuffix = evt.solved ? " — 사건 해결!" : "";
+  detectiveProgressLabel.textContent = `단서 ${evt.clueFound}/${evt.clueTotal} 발견${solvedSuffix}`;
+  const ratio = evt.clueTotal ? (evt.clueFound / evt.clueTotal) * 100 : 0;
+  detectiveProgressFill.style.width = `${Math.max(0, Math.min(100, ratio))}%`;
+  renderLocationPanel(evt.unlockedLocations || []);
+}
+
+function renderLocationPanel(locations) {
+  locationPanel.innerHTML = "";
+  for (const loc of locations) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "location-item-btn";
+    btn.textContent = loc.name;
+    btn.addEventListener("click", () => {
+      inputBox.value = `${loc.name}(으)로 이동한다`;
+      inputBox.focus();
+      locationPanel.classList.add("hidden");
+    });
+    locationPanel.appendChild(btn);
+  }
+}
+
+locationToggle.addEventListener("click", () => {
+  locationPanel.classList.toggle("hidden");
+});
 
 function setAssistantContent(el, text) {
   el.innerHTML = renderNarrationHtml(text);
@@ -195,20 +301,38 @@ async function readNdjsonStream(res, handlers) {
       else if (evt.type === "final" && handlers.onFinal) handlers.onFinal(evt);
       else if (evt.type === "gift" && handlers.onGift) handlers.onGift(evt);
       else if (evt.type === "status" && handlers.onStatus) handlers.onStatus(evt);
-      else if (evt.type === "error" && handlers.onError) handlers.onError();
+      else if (evt.type === "detective-status" && handlers.onDetectiveStatus)
+        handlers.onDetectiveStatus(evt);
+      else if (evt.type === "userEcho" && handlers.onUserEcho) handlers.onUserEcho(evt);
+      else if (evt.type === "error" && handlers.onError) handlers.onError(evt);
     }
   }
 }
 
 async function start() {
+  if (getProvider() === "gemini" && !getGeminiKey()) {
+    alert("Gemini API 키를 먼저 입력해주세요.");
+    return;
+  }
+
   startScreen.classList.add("hidden");
   chatScreen.classList.remove("hidden");
+  applyStoryUI(currentStory);
 
-  const res = await fetch(`/api/start?lang=${getLang()}`);
+  const keyParam =
+    getProvider() === "gemini"
+      ? `&apiKey=${encodeURIComponent(getGeminiKey())}&model=${encodeURIComponent(getGeminiModel())}`
+      : "";
+  const url =
+    currentStory === "detective"
+      ? `/api/detective/start?provider=${getProvider()}${keyParam}`
+      : `/api/start?lang=${getLang()}&provider=${getProvider()}${keyParam}`;
+  const res = await fetch(url);
   let pending = null;
 
   await readNdjsonStream(res, {
     onStatus: (evt) => updateAffinityBar(evt),
+    onDetectiveStatus: (evt) => updateDetectiveProgress(evt),
     onHistory: (history) => {
       for (const turn of history) {
         addMessage(turn.role === "user" ? "user" : "assistant", turn.content);
@@ -231,19 +355,33 @@ async function start() {
       pending.classList.remove("pending");
       renderChoices(evt.choices);
     },
+    onError: (evt) => {
+      if (!pending) pending = addMessage("assistant", "");
+      pending.textContent = evt?.message
+        ? `${I18N[getLang()].connectionError} ${evt.message}`
+        : I18N[getLang()].connectionError;
+      pending.classList.remove("pending");
+    },
   });
 }
 
 async function sendMessage(text) {
   choicesEl.innerHTML = "";
-  addMessage("user", text);
+  const userBubble = addMessage("user", text);
   let pending = null;
 
   try {
-    const res = await fetch("/api/message", {
+    const url = currentStory === "detective" ? "/api/detective/message" : "/api/message";
+    const apiKey = getProvider() === "gemini" ? getGeminiKey() : undefined;
+    const model = getProvider() === "gemini" ? getGeminiModel() : undefined;
+    const body =
+      currentStory === "detective"
+        ? { message: text, provider: getProvider(), apiKey, model }
+        : { message: text, lang: getLang(), provider: getProvider(), apiKey, model };
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, lang: getLang() }),
+      body: JSON.stringify(body),
     });
 
     await readNdjsonStream(res, {
@@ -251,6 +389,14 @@ async function sendMessage(text) {
         addGiftMessage(evt);
       },
       onStatus: (evt) => updateAffinityBar(evt),
+      onDetectiveStatus: (evt) => updateDetectiveProgress(evt),
+      // 서술체 선택지("~인지 묻는다")를 골라도 서버가 실제 말하는 문장으로 변환해서 쓸 수
+      // 있음(issues.md 15-10) — 변환된 문장이 있으면 이미 그려둔 유저 말풍선을 갱신한다.
+      onUserEcho: (evt) => {
+        if (userBubble && evt.text && evt.text !== text) {
+          userBubble.textContent = `> ${evt.text}`;
+        }
+      },
       onChunk: (delta) => {
         if (!pending) {
           pending = addMessage("assistant", "");
@@ -268,9 +414,11 @@ async function sendMessage(text) {
         pending.classList.remove("pending");
         renderChoices(evt.choices);
       },
-      onError: () => {
+      onError: (evt) => {
         if (!pending) pending = addMessage("assistant", "");
-        pending.textContent = I18N[getLang()].connectionError;
+        pending.textContent = evt?.message
+          ? `${I18N[getLang()].connectionError} ${evt.message}`
+          : I18N[getLang()].connectionError;
         pending.classList.remove("pending");
       },
     });
@@ -281,7 +429,21 @@ async function sendMessage(text) {
   }
 }
 
-startBtn.addEventListener("click", start);
+startBtn.addEventListener("click", () => {
+  currentStory = "datingsim";
+  start();
+});
+
+detectiveStartBtn.addEventListener("click", () => {
+  currentStory = "detective";
+  start();
+});
+
+detectiveResetBtn.addEventListener("click", async () => {
+  if (!confirm("탐정 사건 진행 상황을 모두 초기화할까요? 되돌릴 수 없어요.")) return;
+  await fetch("/api/detective/reset", { method: "POST" });
+  location.reload();
+});
 
 inputForm.addEventListener("submit", (e) => {
   e.preventDefault();

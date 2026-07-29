@@ -9,12 +9,32 @@
 <body>
   <div id="app">
     <div id="start-screen">
-      <h1 data-i18n="title">안녕, 책방</h1>
-      <p data-i18n="subtitle">우연한 만남</p>
-      <button id="start-btn" data-i18n="startBtn">이야기 시작하기</button>
+      <h1 data-i18n="pickStoryTitle">어떤 이야기를 시작할까요?</h1>
+      <div class="story-picker">
+        <div class="story-card">
+          <h2 data-i18n="title">안녕, 책방</h2>
+          <p data-i18n="subtitle">우연한 만남</p>
+          <button id="start-btn" data-i18n="startBtn">이야기 시작하기</button>
+        </div>
+        <div class="story-card">
+          <h2>사라진 여명의 시계</h2>
+          <p>탐정 미스터리</p>
+          <button id="detective-start-btn">사건 조사 시작하기</button>
+        </div>
+      </div>
       <div class="start-actions">
         <button id="lang-toggle-start" class="lang-toggle" type="button">EN</button>
+        <button id="provider-toggle" class="lang-toggle" type="button">엔진: 로컬</button>
         <button id="reset-btn" class="reset-btn" type="button" data-i18n="resetBtn">리셋</button>
+        <button id="detective-reset-btn" class="reset-btn" type="button">탐정 리셋</button>
+      </div>
+      <div id="gemini-key-wrap" class="hidden">
+        <input id="gemini-key-input" type="password" autocomplete="off" placeholder="Gemini API 키를 입력하세요" />
+        <select id="gemini-model-select">
+          <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite (RPD 500)</option>
+          <option value="gemma-4-26b-a4b-it">Gemma 4 26B (RPD 14.4k)</option>
+          <option value="gemma-4-31b-it">Gemma 4 31B (RPD 14.4k)</option>
+        </select>
       </div>
     </div>
 
@@ -29,11 +49,19 @@
         <span id="affinity-label">친밀도 0/100 (어색함)</span>
         <div class="affinity-track"><div id="affinity-fill" style="width:0%"></div></div>
       </div>
+      <div id="detective-progress" class="hidden">
+        <span id="detective-progress-label">단서 0/0 발견</span>
+        <div class="affinity-track"><div id="detective-progress-fill" style="width:0%"></div></div>
+      </div>
       <div id="messages"></div>
       <div id="choices"></div>
       <div id="gift-panel-wrap">
         <button id="gift-toggle" class="gift-toggle" type="button" data-i18n="giftToggle">🎁 선물함</button>
         <div id="gift-panel" class="hidden"></div>
+      </div>
+      <div id="location-panel-wrap" class="hidden">
+        <button id="location-toggle" class="gift-toggle" type="button">📍 이동 가능한 장소</button>
+        <div id="location-panel" class="hidden"></div>
       </div>
       <form id="input-form">
         <input id="input-box" type="text" autocomplete="off" data-i18n="inputPlaceholder" placeholder="무엇을 하시겠습니까?" />

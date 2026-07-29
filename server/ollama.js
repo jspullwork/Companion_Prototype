@@ -71,16 +71,36 @@ function containsByteArtifact(text) {
   return typeof text === "string" && /<0x[0-9A-Fa-f]{2}>/.test(text);
 }
 
-function isCorrupted(text) {
-  return containsHanScript(text) || containsByteArtifact(text);
+// 가타카나(일본어)가 섞이면 언어 이탈로 간주. 한글 텍스트에 가타카나가 정상적으로
+// 등장할 이유가 없으므로(한자보다도 더 확실한 신호), 탐정 미스터리 시나리오 테스트 중
+// "소피아 로렌ス"(스 → ス)처럼 음절이 가타카나로 새는 현상이 관찰되어 방어적으로 필터링.
+function containsKatakana(text) {
+  return typeof text === "string" && /[゠-ヿ]/.test(text);
 }
 
-// gemma4:e4b가 이름 앞의 한글 음절 "이"를 라틴 문자 "i"로 잘못 조합해서 내보내는 현상이
-// 관찰됨 (예: "이유나" → "i유나"). 한국어만 출력하도록 강제하고 있어 라틴 i가 한글 바로
-// 앞에 붙어 나올 정상적인 경우가 없으므로, 항상 "이"로 교정한다.
+function isCorrupted(text) {
+  return containsHanScript(text) || containsByteArtifact(text) || containsKatakana(text);
+}
+
+// 실제 로컬 모델(gemma4:e4b) 테스트 중 재시도를 다 거쳐도 raw 응답이 `{}`처럼 필드가 아예
+// 빈 JSON으로 오는 경우가 관찰됨 — 기존 폴백 감지(isCorrupted, narration/choices 키 포함
+// 여부)로는 안 걸러져서 "{}"라는 텍스트가 그대로 화면에 노출되는 버그가 있었음. JSON
+// 문법 기호와 공백을 제거했을 때 남는 내용이 거의 없으면 "속이 빈 JSON"으로 간주한다.
+function looksLikeEmptyJson(text) {
+  return text.replace(/[{}[\]",\s]/g, "").length < 10;
+}
+
+// gemma4:e4b가 한글 음절을 라틴 문자 한두 글자로 잘못 조합해서 내보내는 현상이 관찰됨
+// (예: "이유나" → "i유나", "미스터 왕" → "m스터 왕"). 한국어만 출력하도록 강제하고 있어
+// 이런 라틴 문자가 한글 바로 앞에 붙어 나올 정상적인 경우가 없으므로 항상 교정한다.
+// 관찰된 사례만 다루는 화이트리스트 방식 — 새로운 사례가 발견되면 추가한다.
+const LATIN_SYLLABLE_CONFUSION = { i: "이", m: "미" };
 function fixLatinIConfusion(text) {
   if (typeof text !== "string") return text;
-  return text.replace(/(^|[^A-Za-z0-9])i(?=[가-힣])/g, "$1이");
+  return text.replace(
+    /(^|[^A-Za-z0-9])([im])(?=[가-힣])/g,
+    (_, prefix, letter) => prefix + LATIN_SYLLABLE_CONFUSION[letter]
+  );
 }
 
 // gemma4:e4b가 한글 마침표/쉼표 대신 일본어식 전각 문장부호(。、)를 섞어 쓰는 현상이
@@ -199,22 +219,33 @@ function normalizeNullish(value) {
 // 대화 중 감정 반응에 따른 친밀도 변화 — 선물처럼 서버가 계산하는 게 아니라, 이번엔
 // narration을 만드는 모델 스스로 "이유나의 감정이 실제로 드러났는지"를 판단해야 하므로
 // 같은 JSON 응답의 필드로 받는다. 다만 모델이 임의로 큰 값을 줄 수 있으므로 항상
-// -2~+2 정수로 강제 클램프해 폭주를 막는다.
+// -3~+3 정수로 강제 클램프해 폭주를 막는다.
 function sanitizeAffinityDelta(value) {
   const n = typeof value === "number" ? value : parseInt(value, 10);
   if (!Number.isFinite(n)) return 0;
-  return Math.max(-2, Math.min(2, Math.round(n)));
+  return Math.max(-3, Math.min(3, Math.round(n)));
 }
 
-function sanitizeChoices(value) {
+// choices는 유저(플레이어)가 다음에 할 말/행동의 후보여야 하는데, 모델이 narration을 서술하듯
+// NPC(예: "소피아 로렌스「...」")가 할 대사를 선택지에 그대로 넣어버리는 경우가 있었음 —
+// 유저가 그 선택지를 클릭하면 자신이 하지도 않은 NPC의 말이 유저 발화로 서버에 전송되어
+// 혼란을 일으킴(issues.md 참고). '화자이름「대사」' 형식 자체(플레이어 자신의 대사 포함)는
+// 문제가 아니므로, npcNames로 넘어온 이름이 화자로 붙은 선택지만 걸러낸다.
+function isNpcAuthoredChoice(text, npcNames) {
+  return npcNames.some((name) => name && text.includes(`${name}「`));
+}
+
+function sanitizeChoices(value, npcNames = []) {
   if (!Array.isArray(value)) return [];
   return value
-    .filter((c) => typeof c === "string" && c.trim() && !isCorrupted(c))
+    .filter(
+      (c) => typeof c === "string" && c.trim() && !isCorrupted(c) && !isNpcAuthoredChoice(c, npcNames)
+    )
     .map((c) => normalizeText(c))
     .slice(0, 3);
 }
 
-function tryParse(raw) {
+function tryParse(raw, npcNames = []) {
   try {
     const parsed = JSON.parse(extractJsonBlock(raw));
     if (typeof parsed.narration !== "string") return null;
@@ -223,7 +254,7 @@ function tryParse(raw) {
     parsed.memory_worthy = normalizeNullish(parsed.memory_worthy);
     if (isCorrupted(parsed.memory_worthy)) parsed.memory_worthy = null;
     parsed.memory_worthy = normalizeText(parsed.memory_worthy);
-    parsed.choices = sanitizeChoices(parsed.choices);
+    parsed.choices = sanitizeChoices(parsed.choices, npcNames);
     parsed.affinity_delta = sanitizeAffinityDelta(parsed.affinity_delta);
     return parsed;
   } catch {
@@ -232,10 +263,16 @@ function tryParse(raw) {
 }
 
 // "말을 걸어왔다", "입을 열었다"처럼 대사가 나올 것을 예고하는 문장으로 narration이
-// 끝나버리고, 정작 화자이름「대사」로 실제 대사가 이어지지 않는 경우가 있음
-// (프롬프트 지시만으로는 100% 방지가 안 돼서 재시도를 유도하는 감지 로직을 추가).
+// 끝나버리고, 정작 화자이름「대사」로 실제 대사가 이어지지 않는 경우가 있음.
+// 이 목록은 "특정 단어를 막는다"는 게 본질이 아니라 어디까지나 lacksDialogue()(narration
+// 전체에 「가 하나도 없으면 무조건 걸림 — 표현과 무관하게 이미 일반적인 1차 방어선)를
+// 보조하는 2차 휴리스틱일 뿐이다: narration 어딘가에는 「가 있지만 정작 마지막 문장이
+// 말하는 행위만 예고하고 끝나는(예: 다른 인물 대사는 있는데 방금 예고된 인물 대사만 빠짐)
+// 애매한 경우를 추가로 잡기 위함. 재시도 유도 문구(DIALOGUE_RETRY_HINT)는 이 단어 목록을
+// 그대로 나열하는 방식이 아니라 일반 원칙으로 작성한다 — 그래야 여기 없는 새로운 회피
+// 표현이 나와도 원칙 자체로 커버됨(issues.md 15-2 논의 참고).
 const SPEECH_PROMISE_RE =
-  /(말을 걸어왔다|말을 건넸다|말을 걸었다|입을 열었다|입을 열기 시작했다|말을 하려)[.]?\s*$/;
+  /(말을 걸어왔다|말을 건넸다|말을 걸었다|입을 열었다|입을 열기 시작했다|말을 하려|입을 뗀다|입을 떼려|읊조린다|말을 잇는다|한숨을 내쉰다)[.]?\s*$/;
 
 function endsWithUnfulfilledSpeechPromise(narration) {
   if (typeof narration !== "string") return false;
@@ -249,11 +286,92 @@ function lacksDialogue(narration) {
   return typeof narration === "string" && !narration.includes("「");
 }
 
+// 특정 캐릭터 이름(예: "이유나")을 박아넣으면 그 캐릭터가 없는 다른 시나리오(탐정 미스터리 등)에
+// 재사용될 때 모델이 존재하지 않는 인물을 찾다가 오히려 더 정체되는 문제가 있었다 (issues.md 참고) —
+// 그래서 특정 인물을 지목하지 않는 일반적인 문구로 둔다.
+// 처음엔 "읊조린다"/"말을 잇는다" 등 실제 관찰된 회피 표현을 하나씩 나열해 금지하는 식으로
+// 수정했으나, 이건 새 회피 표현이 나올 때마다 또 추가해야 하는 대응이라 확장성이 없다는
+// 피드백을 반영해 원칙 중심으로 재작성함(issues.md 15-2/15-3 참고). 핵심은 "이 단어를 쓰지
+// 마라"가 아니라 "인물이 반응/설명/대답하는 행위 자체를 서술하는 것으로는 응답이 끝난 게
+// 아니다 — 그 행위의 결과인 실제 말이 화자이름「」 안에 있어야 비로소 완성된 응답"이라는
+// 완결 기준(completion criterion)이다. 예시는 원칙을 보여주기 위한 것 하나로 최소화한다.
 const DIALOGUE_RETRY_HINT =
-  "\n\n[재시도 지시] 방금 시도한 응답에는 이유나의 실제 대사(화자이름「대사」)가 없었다. 이번 응답에는 반드시 이유나의 대사나 혼잣말을 최소 한 번 포함시켜라.";
+  "\n\n[재시도 지시] 방금 시도한 응답에는 등장인물의 실제 대사(화자이름「대사」)가 없었다. 인물이 '반응한다/설명한다/대답하려 한다/말을 잇는다'처럼 말하는 행위 자체만 서술하고 끝내면 응답이 아직 미완성인 것으로 간주한다 — narration의 마지막 문장은 반드시 그 인물이 실제로 하는 말을 '화자이름「대사」' 형식으로 담아야 완성된다 (예: 엔델로프「그건... 말하기 좀 곤란합니다만.」). 지금 장면에 있는 인물의 실제 대사나 혼잣말을 최소 한 번 포함시켜라.";
 
 function hasDialogueDefect(narration) {
   return endsWithUnfulfilledSpeechPromise(narration) || lacksDialogue(narration);
+}
+
+// 3회 재시도까지 다 거쳐도 대사 결함이 남아있으면, 지금까지는 그냥 수용했음(issues.md 7-1).
+// 그런데 원인(다중 화자, 즉흥 설정 캐묻기, 유저 입력 문체 등)을 계속 추적해 프롬프트를
+// 고쳐도 매번 새로운 변형이 나오는 걸 반복 확인함(issues.md 15~15-8) — 그래서 원인 추적
+// 대신 "전체를 다시 쓰게 하는" 무거운 재시도가 아니라 "이미 쓴 서술 뒤에 대사 한 줄만
+// 이어붙이라"는 훨씬 좁고 기계적인 보정 요청을 마지막에 한 번 더 시도한다. 원인이 뭐든
+// 상관없이 결과(대사 존재)를 보장하는 게 목표라 범용적으로 적용 가능하다.
+async function repairMissingDialogue(narration, npcNames) {
+  const speakerHint = npcNames.length ? npcNames.join(", ") : "지금 장면에 있는 인물";
+  const repairPrompt = [
+    "다음은 아직 완성되지 않은 이야기 서술이다 (실제 대사가 없다):",
+    `"${narration}"`,
+    "",
+    `이 서술의 마지막 장면에 자연스럽게 이어지는, 지금 있는 인물(${speakerHint} 중 하나)의 실제 대사를 딱 한 줄만 작성하라. 형식은 반드시 '화자이름「대사」'다.`,
+    "다른 설명 없이 아래 JSON 형식으로만 응답하라.",
+    '{ "dialogueLine": "화자이름「대사」" }',
+  ].join("\n");
+  try {
+    const raw = await callOllamaOnce(repairPrompt, [], null);
+    const parsed = JSON.parse(extractJsonBlock(raw));
+    if (
+      typeof parsed.dialogueLine === "string" &&
+      parsed.dialogueLine.includes("「") &&
+      !isCorrupted(parsed.dialogueLine)
+    ) {
+      return normalizeText(parsed.dialogueLine);
+    }
+  } catch {
+    // 보정 실패 시 null 반환 — 호출부가 원본 narration을 그대로 쓰도록 함.
+  }
+  return null;
+}
+
+// choices 자체의 문체(대사체 vs 서술체)를 프롬프트로 강제하려는 시도(issues.md 15-6~15-8)가
+// 세 차례 실패해서, 접근을 바꿔 "선택지는 지금처럼 서술체로 두고, 유저가 그 선택지를 고르면
+// 실제로 말하는 것 같은 문장으로 변환해서 보낸다"는 방식으로 전환함(issues.md 15-10). 이동/조사
+// 등 이미 서버가 의도/판정을 확정한 턴에는 적용하지 않고, 아무 판정도 없는 순수 자유 발화
+// 턴에서만 호출된다 (server/index.js에서 호출 여부를 결정).
+export async function rewriteAsDirectSpeech(text) {
+  const rewritePrompt = [
+    "다음은 유저가 하려는 말/질문을 3인칭 서술로 요약한 문장이다:",
+    `"${text}"`,
+    "",
+    '이 내용을 유저가 그 자리에서 실제로 입 밖으로 낼 말 그대로, 자연스러운 1인칭 질문/발언 문장으로 바꿔라. 예: "미스터 왕이 마지막으로 나간 시각이 언제인지 묻는다." → "미스터 왕이 마지막으로 나간 게 정확히 몇 시였나요?"',
+    "다른 설명 없이 아래 JSON 형식으로만 응답하라.",
+    '{ "rewritten": "바뀐 문장" }',
+  ].join("\n");
+  try {
+    const raw = await callOllamaOnce(rewritePrompt, [], null);
+    const parsed = JSON.parse(extractJsonBlock(raw));
+    if (typeof parsed.rewritten === "string" && parsed.rewritten.trim() && !isCorrupted(parsed.rewritten)) {
+      return normalizeText(parsed.rewritten.trim());
+    }
+  } catch {
+    // 변환 실패 시 null 반환 — 호출부가 원본 텍스트를 그대로 쓰도록 함.
+  }
+  return null;
+}
+
+async function finalizeNarrationResult(parsed, npcNames) {
+  let narration = parsed.narration;
+  if (hasDialogueDefect(narration)) {
+    const repaired = await repairMissingDialogue(narration, npcNames);
+    if (repaired) narration = `${narration}\n\n${repaired}`;
+  }
+  return {
+    narration,
+    memory_worthy: parsed.memory_worthy || null,
+    choices: parsed.choices || [],
+    affinity_delta: parsed.affinity_delta || 0,
+  };
 }
 
 function isNearDuplicate(a, b) {
@@ -271,11 +389,12 @@ function findLastAssistantMessage(history) {
   return null;
 }
 
-export async function generateNarration(systemPrompt, history, userMessage) {
+export async function generateNarration(systemPrompt, history, userMessage, options = {}) {
+  const npcNames = options.npcNames || [];
   const lastAssistant = findLastAssistantMessage(history);
 
   let raw = await callOllamaOnce(systemPrompt, history, userMessage);
-  let parsed = tryParse(raw);
+  let parsed = tryParse(raw, npcNames);
   if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
   let dialogueDefect = parsed && hasDialogueDefect(parsed.narration);
   if (dialogueDefect) parsed = null;
@@ -288,7 +407,7 @@ export async function generateNarration(systemPrompt, history, userMessage) {
       history,
       userMessage
     );
-    parsed = tryParse(raw);
+    parsed = tryParse(raw, npcNames);
     if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
     dialogueDefect = parsed && hasDialogueDefect(parsed.narration);
     if (dialogueDefect) parsed = null;
@@ -299,7 +418,7 @@ export async function generateNarration(systemPrompt, history, userMessage) {
     // 이후에도 남아있으면 그냥 수용한다 — 나머지 서술은 멀쩡한데 사소한 결함 하나 때문에
     // 장면 전체를 폴백 문구로 날려버리는 건 손해가 더 큼.
     raw = await callOllamaOnce(systemPrompt + DIALOGUE_RETRY_HINT, history, userMessage);
-    parsed = tryParse(raw);
+    parsed = tryParse(raw, npcNames);
     if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
   }
 
@@ -309,7 +428,9 @@ export async function generateNarration(systemPrompt, history, userMessage) {
     // 그런 경우 원문을 그대로 노출하지 않고 안전한 일반 문구로 대체한다.
     const cleaned = raw.trim();
     const looksBroken =
-      isCorrupted(cleaned) || /"(narration|choices|memory_worthy)"\s*:/.test(cleaned);
+      isCorrupted(cleaned) ||
+      looksLikeEmptyJson(cleaned) ||
+      /"(narration|choices|memory_worthy)"\s*:/.test(cleaned);
     return {
       narration: looksBroken || !cleaned ? "(잠시 정신이 아득해졌다...) 다시 한번 말해줄래?" : normalizeText(cleaned),
       memory_worthy: null,
@@ -318,21 +439,17 @@ export async function generateNarration(systemPrompt, history, userMessage) {
     };
   }
 
-  return {
-    narration: parsed.narration,
-    memory_worthy: parsed.memory_worthy || null,
-    choices: parsed.choices || [],
-    affinity_delta: parsed.affinity_delta || 0,
-  };
+  return finalizeNarrationResult(parsed, npcNames);
 }
 
 // 스트리밍 버전: 1차 시도만 스트리밍으로 진행해 체감 속도를 개선하고,
 // 형식 오류/반복 감지로 재시도가 필요한 경우는 기존처럼 비스트리밍으로 처리.
-export async function generateNarrationStream(systemPrompt, history, userMessage, onDelta, onCorrupted) {
+export async function generateNarrationStream(systemPrompt, history, userMessage, onDelta, onCorrupted, options = {}) {
+  const npcNames = options.npcNames || [];
   const lastAssistant = findLastAssistantMessage(history);
 
   let raw = await callOllamaStream(systemPrompt, history, userMessage, onDelta, onCorrupted || (() => {}));
-  let parsed = tryParse(raw);
+  let parsed = tryParse(raw, npcNames);
   if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
   let dialogueDefect = parsed && hasDialogueDefect(parsed.narration);
   if (dialogueDefect) parsed = null;
@@ -345,7 +462,7 @@ export async function generateNarrationStream(systemPrompt, history, userMessage
       history,
       userMessage
     );
-    parsed = tryParse(raw);
+    parsed = tryParse(raw, npcNames);
     if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
     dialogueDefect = parsed && hasDialogueDefect(parsed.narration);
     if (dialogueDefect) parsed = null;
@@ -354,14 +471,16 @@ export async function generateNarrationStream(systemPrompt, history, userMessage
   if (!parsed && dialogueDefect) {
     // 대사 누락은 한 번 더 재시도 (위 generateNarration 주석 참고)
     raw = await callOllamaOnce(systemPrompt + DIALOGUE_RETRY_HINT, history, userMessage);
-    parsed = tryParse(raw);
+    parsed = tryParse(raw, npcNames);
     if (parsed && isNearDuplicate(parsed.narration, lastAssistant)) parsed = null;
   }
 
   if (!parsed) {
     const cleaned = raw.trim();
     const looksBroken =
-      isCorrupted(cleaned) || /"(narration|choices|memory_worthy)"\s*:/.test(cleaned);
+      isCorrupted(cleaned) ||
+      looksLikeEmptyJson(cleaned) ||
+      /"(narration|choices|memory_worthy)"\s*:/.test(cleaned);
     return {
       narration: looksBroken || !cleaned ? "(잠시 정신이 아득해졌다...) 다시 한번 말해줄래?" : normalizeText(cleaned),
       memory_worthy: null,
@@ -370,12 +489,7 @@ export async function generateNarrationStream(systemPrompt, history, userMessage
     };
   }
 
-  return {
-    narration: parsed.narration,
-    memory_worthy: parsed.memory_worthy || null,
-    choices: parsed.choices || [],
-    affinity_delta: parsed.affinity_delta || 0,
-  };
+  return finalizeNarrationResult(parsed, npcNames);
 }
 
 const EVENT_TIER_GUIDE = {
@@ -424,8 +538,9 @@ export async function decideEvent(scenario, tier, currentContext) {
 
 export { MODEL };
 
-// 순수 함수들(외부 API 호출 없음)만 테스트 용도로 별도 export.
-// 회귀 테스트에서 실제 Ollama 호출 없이 이 함수들의 동작만 검증할 수 있도록 함.
+// 순수 함수들(외부 API 호출 없음)은 테스트 용도 + 다른 프로바이더(server/gemini.js)의
+// 재사용 용도로 export한다. JSON 파싱/정규화/결함 감지 로직은 어떤 LLM을 쓰든 동일하게
+// 적용되어야 하므로, 프로바이더별로 중복 구현하지 않고 여기서 가져다 쓴다.
 export {
   normalizeText,
   fixLatinIConfusion,
@@ -436,4 +551,11 @@ export {
   endsWithUnfulfilledSpeechPromise,
   tryParse,
   sanitizeChoices,
+  isCorrupted,
+  isNearDuplicate,
+  findLastAssistantMessage,
+  hasDialogueDefect,
+  DIALOGUE_RETRY_HINT,
+  extractJsonBlock,
+  looksLikeEmptyJson,
 };

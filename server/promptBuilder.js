@@ -40,11 +40,36 @@ function buildAnswerBlock(emphasize) {
   ].join("\n");
 }
 
+// 대사 없이 지문으로만 끝내지 말라는 지시(buildDialogueFormatLines)는 buildBasePrompt 안,
+// 즉 프롬프트 맨 앞에만 있었음 — needsAnswer/사건/선물 블록은 응답 형식 직전에 recency
+// 효과를 위해 한 번 더 반복하는데 이 지시만 빠져 있었음. 탐정 시나리오에서 같은 구조의
+// 프롬프트가 길어질수록 이 지시가 묻혀 침묵으로 끝나는 문제가 실제로 재발했음(issues.md
+// 15-1) — 데이팅심도 같은 구조라 선제적으로 동일하게 보강한다.
+function buildMustSpeakReminder(characterName) {
+  return [
+    "",
+    "[!! 최우선 지시: 반드시 대사로 응답 !!]",
+    `narration을 지문 묘사(표정, 몸짓, 분위기)만으로 끝내지 않는다. ${characterName}가 자리를 비웠거나 유저가 완전히 혼자인 예외 상황이 아니라면, 이번 응답에서도 ${characterName}가 화자이름「대사」로 반드시 한 번은 입을 연다. ${characterName}가 반응하거나 대답하려는 행위 자체만 서술하고 응답을 끝내면 미완성이다 — 그 결과인 실제 말이 화자이름「」 안에 담겨야 완성된 응답이다. ${characterName}가 당황하거나 대답을 피하고 싶어하는 상황이어도 예외가 아니다 — 회피하는 반응 자체를 화자이름「대사」로 표현한다.`,
+  ].join("\n");
+}
+
 const ANSWER_TRIGGER_RE =
   /(물어|묻|질문|청하|부탁|요청|기다린다|기다리자|대답|답변|알려줘|말해줘|말해달라|이야기해달라|설명해달라|추천|문의|궁금|알고 싶|어때|어떤가요|뭐가 있|있나요|있을까|될까요|가능한가요|가능해요|\?|？|\bask\b|\btell me\b|\bwait(ing)? for\b|\brequest\b|\brecommend\b|\bcurious\b|\bwonder(ing)?\b)/i;
 
 export function needsAnswer(userMessage) {
   return typeof userMessage === "string" && ANSWER_TRIGGER_RE.test(userMessage);
+}
+
+// 모델이 그 자리에서 지어낸 즉흥 발언 자체는 한 턴짜리 해프닝으로 넘어갈 수 있지만,
+// 그게 memory_worthy로 저장되어 "확정된 사실"로 매 턴 프롬프트에 다시 주입되면
+// 스스로를 강화하는 문제가 된다 (예: 캐릭터 카드에 없는 "이름을 숨긴다" 설정이 즉흥적으로
+// 나온 뒤 그대로 canon화된 사례). 모든 종류의 모순을 다 예측해서 막을 순 없으므로,
+// 캐릭터의 핵심 정체성 정보(이름/나이/직업)를 부정·은폐하는 패턴만이라도 저장 전에 걸러낸다.
+const IDENTITY_DENIAL_RE =
+  /(이름|성함|나이|직업).{0,12}(숨기|비밀|밝히지 않|말하지 않|말씀드리기|거부|가짜|가명|본명이 아니|말씀 못|알려드리기)/;
+
+export function contradictsIdentity(text) {
+  return typeof text === "string" && IDENTITY_DENIAL_RE.test(text);
 }
 
 // 언어 토글 기능: UI뿐 아니라 narration 언어도 전환한다. 세계관 설정(scenario.json)·
@@ -140,6 +165,10 @@ function buildCharacterSection(character, affinityInfo) {
     lines.push(`예민한 주제: ${character.boundaries.join(" / ")}`);
   }
 
+  lines.push(
+    `위 항목에 없는 새로운 배경 설정, 비밀, 예민한 주제를 이야기 중에 즉흥적으로 지어내지 않는다. 특히 이름(${character.name})처럼 이미 확정된 정체성 정보는 캐릭터 본인도 절대 숨기거나 부정하거나 다르게 말하지 않는다 — 유저에게는 이미 화면에 "${character.name}"이라는 이름이 계속 표시되고 있으므로, 본인이 이름을 밝히기 꺼리는 전개는 만들지 않는다.`
+  );
+
   if (affinityInfo) {
     const stage = affinityInfo.stage;
     const style = character.speech_style && character.speech_style[stage];
@@ -185,7 +214,8 @@ function buildResponseFormatSection(tags, lang) {
       ? "IMPORTANT: every string value below (narration, the dialogue text inside 「」, and every item in choices) must be written in English. Do not leave any part in Korean."
       : "narration 필드, 대사, choices 배열 모두 지정된 출력 언어로만 작성한다.",
     `narration 안에서 대사는 반드시 '화자이름「대사」' 형식으로 쓴다 (예: ${dialogueExample}). '~가 말했다' 같은 서술을 덧붙이지 않는다.`,
-    "affinity_delta: 대부분의 응답에서는 반드시 0이다. 친절한 접객 태도, 일반적인 미소나 목소리 톤 변화, '표정이 살짝 풀렸다'류의 분위기 묘사 정도는 이 서술 톤 자체의 일반적인 디테일일 뿐이므로 절대 포함하지 않는다. 오직 관계에 실제로 의미 있는 전환점이라 할 만한 순간에만 0이 아닌 값을 쓴다 — 예를 들어 이유나가 방어적인 태도를 스스로 허물고 개인적인 이야기나 진짜 감정을 자진해서 드러낼 때(+1~+2), 유저의 배려나 행동에 진심으로 감동하거나 마음이 움직였을 때(+1~+2), 반대로 유저의 무례함이나 선 넘는 행동에 명백히 상처받거나 거리를 둘 때(-1~-2). 이런 전환점이 없는 응답에서 억지로 값을 매기지 않는다.",
+    `choices 배열의 각 항목은 반드시 ${player}(유저)이 다음에 할 말/행동이어야 한다. ${characterName}이(가) 할 말이나 반응을 choices에 적지 마라 — ${characterName}의 대사는 오직 다음 턴의 narration 안에서만 나온다.`,
+    "affinity_delta: 대화의 감정적 흐름을 적극적으로 반영한다. 유저의 행동/말에 이유나가 조금이라도 긍정적으로 반응했다면(관심을 보임, 편안해함, 웃음, 호감의 기색) +1~+2, 확실히 마음이 움직이는 전환점(개인적인 이야기를 자진해서 꺼냄, 진심으로 감동함, 스스로 방어적 태도를 허묾)이면 +2~+3까지 준다. 반대로 유저가 무례하거나 불편하게 했다면 -1~-3. 정말 아무런 감정적 동요도 없는 순수하게 사무적인 대화(단순 정보 전달 등)일 때만 0으로 한다 — 매 응답마다 0이 기본값이 아니라, 조금이라도 감정이 드러나면 반영하는 쪽을 기본으로 한다.",
     "{",
     `  "narration": "다음 장면에 대한 서술",`,
     '  "memory_worthy": "이야기 전개상 앞으로 기억해야 할 새로운 사실(장소 이동, 획득한 정보, 만난 인물 등)이 있으면 명확한 문장으로, 없으면 null",',
@@ -222,6 +252,7 @@ export function buildSystemPrompt(scenario, character, memories, options = {}) {
     parts.push(buildGiftBlock(options.giftResult, false));
   }
 
+  parts.push(buildMustSpeakReminder(tags.characterName));
   parts.push(buildResponseFormatSection(tags, options.lang));
 
   return parts.filter(Boolean).join("\n");

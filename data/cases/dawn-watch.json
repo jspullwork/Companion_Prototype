@@ -1,0 +1,223 @@
+{
+  "id": "dawn-watch",
+  "title": "사라진 여명의 시계",
+  "setting": "조용한 항구 마을. 평생 골동품 시계를 모아온 노신사 필립 로렌스의 컬렉션 중 최고 걸작인 회중시계 '여명'이, 전시회 개막 전날 밤 전시장에서 감쪽같이 사라졌다.",
+  "tone": "담백하고 절제된 3인칭 서술. 고전 탐정물 특유의 차분한 긴장감을 유지하되, 화려한 수식어를 겹겹이 쌓지 않는다.",
+  "opening_instruction": "필립의 조카이자 컬렉션 관리를 돕는 소피아 로렌스가 다급하게 사립탐정(플레이어)에게 의뢰하는 장면으로 시작한다. 장소는 전시장(exhibition-hall).",
+  "rules": [
+    "narration은 2~3개 문단 정도로 짧게 쓴다.",
+    "사건의 진범, 동기, 트릭은 절대 먼저 밝히지 않는다. 오직 서버가 '이미 확정된 사실'로 알려준 것만 서술한다.",
+    "아직 발견되지 않은 단서나 힌트의 내용을 지문에서 암시하거나 흘리지 않는다.",
+    "용의자들은 각자의 성격에 맞게 반응하되, 실제 범인이 누구든 정답 판정을 받기 전까지는 스스로 범행을 자백하지 않는다.",
+    "유저가 조사/이동/질문 등으로 무엇을 시도하든, 서버가 판정한 결과(발견/막다른 길/실패)를 정확히 반영해서 서술한다. 서버가 준 사실과 다른 결과를 지어내지 않는다."
+  ],
+  "clueThreshold": 0.7,
+  "culpritId": "wang",
+  "solution": {
+    "motive": "왕씨 집안에는 '그 시계는 원래 우리 할아버지 것이었는데, 로렌스 가문이 부당하게 손에 넣었다'는 오래된 가족 이야기가 전해져 온다. 되찾아오겠다는 마음으로 범행을 저질렀다.",
+    "trick": "케이터링 준비 중 몰래 시계를 챙겨, 자기 식당 창고의 딤섬 찜통 바닥에 숨겨두었다."
+  },
+  "client": {
+    "id": "sophia",
+    "name": "소피아 로렌스",
+    "name_en": "Sophia Lawrence",
+    "role": "필립의 조카, 컬렉션 관리 보조",
+    "personality": "다급하고 걱정이 많다. 탐정에게 협조적이며 아는 건 뭐든 알려주려 한다."
+  },
+  "suspects": [
+    {
+      "id": "wang",
+      "name": "미스터 왕",
+      "name_en": "Mr. Wang",
+      "role": "중식당 주인 (케이터링 담당)",
+      "personality": "겉으로는 친절하고 협조적이지만, 창고나 찜통 얘기가 나오면 미묘하게 말을 돌린다.",
+      "isCulprit": true
+    },
+    {
+      "id": "endelope",
+      "name": "엔델로프",
+      "name_en": "Endelope",
+      "role": "낚시가게 주인",
+      "personality": "사건 당일 밤 항구 근처에서 목격되어 의심을 받지만, 실제로는 보트 수리비 빚쟁이를 피해 다니던 것뿐이다. 캐물으면 처음엔 얼버무리다가(빚 얘기가 창피해서) 결국 사실대로 털어놓는다.",
+      "isCulprit": false,
+      "alibi": "그날 밤은 보트 수리비를 갚으러 다녔을 뿐이에요. 부끄러워서 말을 못 했습니다."
+    },
+    {
+      "id": "baron_brown",
+      "name": "브라운 남작",
+      "name_en": "Baron Brown",
+      "role": "라이벌 수집가",
+      "personality": "거만하고 초조한 태도를 보이지만, 사건 당일엔 다른 경매장에 있었다는 알리바이가 있다.",
+      "isCulprit": false,
+      "alibi": "그날 나는 다른 경매장에 있었소. 확인해 보면 알 거요."
+    }
+  ],
+  "hints": [
+    {
+      "id": "hint_endelope_location",
+      "giverId": "sophia",
+      "triggerKeywords": ["항구", "낚시", "엔델로프"],
+      "text": "그날 밤 항구 근처에서 엔델로프씨를 본 것 같아요.",
+      "unlocksLocationId": "endelope-shop",
+      "introducesSuspectId": "endelope"
+    },
+    {
+      "id": "hint_wang_location",
+      "giverId": "sophia",
+      "triggerKeywords": ["케이터링", "음식", "출장"],
+      "text": "케이터링은 미스터 왕이 맡았어요.",
+      "unlocksLocationId": "wang-restaurant",
+      "introducesSuspectId": "wang"
+    },
+    {
+      "id": "hint_baron_brown_intro",
+      "giverId": "sophia",
+      "triggerKeywords": ["원한", "라이벌", "경쟁자", "적", "탐낸", "노리던", "미워하는"],
+      "text": "예전부터 '여명'을 탐내던 라이벌 수집가가 있어요. 브라운 남작이라고, 거만하지만 초조한 사람이에요.",
+      "introducesSuspectId": "baron_brown"
+    }
+  ],
+  "locations": [
+    {
+      "id": "exhibition-hall",
+      "name": "전시장",
+      "name_en": "the exhibition hall",
+      "startLocation": true,
+      "residentId": "sophia",
+      "arrivalText": "전시를 앞두고 정리된 홀. 진열대, 창문, 안내 데스크가 보인다.",
+      "nodes": [
+        {
+          "id": "display-stand",
+          "name": "진열대",
+          "aliases": ["진열대"],
+          "parentId": null,
+          "revealText": "빈 벨벳 받침대만 남아있다. 유리 덮개는 깨끗이 닦여있다.",
+          "clueId": null
+        },
+        {
+          "id": "velvet-stand-detail",
+          "name": "받침대",
+          "aliases": ["받침대"],
+          "parentId": "display-stand",
+          "revealText": null,
+          "clueId": "clue1"
+        },
+        {
+          "id": "window",
+          "name": "창문",
+          "aliases": ["창문"],
+          "parentId": null,
+          "revealText": "창문은 안쪽에서 잠겨 있다. 외부인이 이곳으로 침입한 흔적은 없어 보인다.",
+          "clueId": null
+        },
+        {
+          "id": "front-desk",
+          "name": "안내 데스크",
+          "aliases": ["안내 데스크", "데스크", "접수처"],
+          "parentId": null,
+          "revealText": "그날 밤의 출입이 적힌 방명록이 놓여 있다.",
+          "clueId": null
+        },
+        {
+          "id": "guestbook-detail",
+          "name": "방명록",
+          "aliases": ["방명록"],
+          "parentId": "front-desk",
+          "revealText": null,
+          "clueId": "clue2"
+        }
+      ]
+    },
+    {
+      "id": "endelope-shop",
+      "name": "엔델로프네 낚시가게",
+      "name_en": "Endelope's bait shop",
+      "startLocation": false,
+      "residentId": "endelope",
+      "arrivalText": "비린내가 은은하게 도는 작은 가게. 계산대와 뒷방이 보인다.",
+      "nodes": [
+        {
+          "id": "counter",
+          "name": "계산대",
+          "aliases": ["계산대"],
+          "parentId": null,
+          "revealText": "최근 며칠간의 외상 장부가 놓여 있다.",
+          "clueId": null
+        },
+        {
+          "id": "ledger-detail",
+          "name": "장부",
+          "aliases": ["장부", "외상 장부"],
+          "parentId": "counter",
+          "revealText": null,
+          "clueId": "clue3"
+        },
+        {
+          "id": "back-room",
+          "name": "뒷방",
+          "aliases": ["뒷방"],
+          "parentId": null,
+          "revealText": "낚시 도구가 어지럽게 쌓여 있을 뿐, 특별한 건 보이지 않는다.",
+          "clueId": null
+        }
+      ]
+    },
+    {
+      "id": "wang-restaurant",
+      "name": "미스터 왕의 중식당",
+      "name_en": "Mr. Wang's Chinese restaurant",
+      "startLocation": false,
+      "residentId": "wang",
+      "arrivalText": "고소한 기름 냄새가 풍기는 작은 중식당이다. 주방, 창고, 계산대가 보인다.",
+      "nodes": [
+        {
+          "id": "kitchen",
+          "name": "주방",
+          "aliases": ["주방"],
+          "parentId": null,
+          "revealText": "요리 도구들이 깔끔하게 정리되어 있을 뿐, 특별한 건 보이지 않는다.",
+          "clueId": null
+        },
+        {
+          "id": "storage",
+          "name": "창고",
+          "aliases": ["창고", "저장고"],
+          "parentId": null,
+          "revealText": "만두피와 식자재 상자들이 쌓여 있다. 안쪽엔 딤섬 찜통들이 잔뜩 쌓여 있다.",
+          "clueId": null
+        },
+        {
+          "id": "steamers-detail",
+          "name": "딤섬 찜통",
+          "aliases": ["찜통", "딤섬"],
+          "parentId": "storage",
+          "revealText": null,
+          "clueId": "clue4"
+        },
+        {
+          "id": "restaurant-counter",
+          "name": "계산대",
+          "aliases": ["계산대"],
+          "parentId": null,
+          "revealText": "낡은 흑백 사진 한 장이 액자에 걸려 있다.",
+          "clueId": null
+        },
+        {
+          "id": "photo-detail",
+          "name": "사진",
+          "aliases": ["사진"],
+          "parentId": "restaurant-counter",
+          "revealText": null,
+          "clueId": "clue5"
+        }
+      ]
+    }
+  ],
+  "clues": [
+    { "id": "clue1", "text": "받침대 가장자리에 요리용 기름 얼룩 같은 작은 흔적이 있다 — 희미하게 기름 냄새가 난다." },
+    { "id": "clue2", "text": "그날 밤 늦게까지 남아있던 건 케이터링 업체와 청소 담당뿐이라고 적혀 있다." },
+    { "id": "clue3", "text": "그날 밤 날짜에 '보트 수리비 갚으러 감'이라는 기록이 있다." },
+    { "id": "clue4", "text": "가장 안쪽 찜통 바닥에서 낡은 회중시계가 발견됐다 — '여명'이다." },
+    { "id": "clue5", "text": "사진 속엔 젊은 시절의 왕씨 할아버지가, 지금 도난당한 것과 똑같이 생긴 회중시계를 차고 있다." }
+  ]
+}
